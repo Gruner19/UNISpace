@@ -1,5 +1,7 @@
+const { randomUUID } = require('node:crypto');
 const { validarPayloadLogin } = require('../validators/authValidator');
-const { verificarSenha } = require('../utils/senhaUtil');
+const { validarEmailInstitucional } = require('../validators/reservaValidator');
+const { verificarSenha, gerarHashSenha } = require('../utils/senhaUtil');
 const { gerarToken } = require('../utils/jwtUtil');
 const { ErroDominioReserva } = require('../utils/errosDominio');
 
@@ -81,6 +83,14 @@ class AuthService {
    */
   async registrar(payload) {
     // 1. Validação básica de campos
+    if (!payload || typeof payload !== 'object') {
+      throw new ErroDominioReserva(
+        'CORPO_REQUISICAO_INVALIDO',
+        'O corpo da requisição deve ser um objeto JSON válido.',
+        400
+      );
+    }
+
     const { nome, email, senha } = payload;
     if (!nome || !email || !senha) {
       throw new ErroDominioReserva(
@@ -90,17 +100,12 @@ class AuthService {
       );
     }
 
-    // 2. Validação de e-mail institucional
-    if (!email.endsWith('@aluno.ufop.edu.br') && !email.endsWith('@ufop.edu.br')) {
-      throw new ErroDominioReserva(
-        'DOMINIO_INVALIDO',
-        'O e-mail deve ser institucional (@ufop.edu.br ou @aluno.ufop.edu.br).',
-        400
-      );
-    }
+    // 2. Validação de e-mail institucional (RN-02) — usa a lista oficial de domínios
+    const emailNormalizado = email.trim().toLowerCase();
+    validarEmailInstitucional(emailNormalizado);
 
     // 3. Verifica se e-mail já existe
-    const usuarioExistente = this.usuarioRepository.buscarPorEmail(email);
+    const usuarioExistente = this.usuarioRepository.buscarPorEmail(emailNormalizado);
     if (usuarioExistente) {
       throw new ErroDominioReserva(
         'EMAIL_JA_CADASTRADO',
@@ -110,13 +115,12 @@ class AuthService {
     }
 
     // 4. Criação e hash da senha
-    const { gerarHashSenha } = require('../utils/senhaUtil');
     const senhaHash = gerarHashSenha(senha);
 
     const novoUsuario = {
-      id: `user-${Date.now()}`, // ID simples para demonstração
-      nome,
-      emailInstitucional: email,
+      id: randomUUID(),
+      nome: nome.trim(),
+      emailInstitucional: emailNormalizado,
       senhaHash,
       perfil: 'ESTUDANTE',
       ativo: true
