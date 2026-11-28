@@ -131,8 +131,8 @@ export function RegisterForm() {
           required
           type="text"
           value={campos.nome}
-          onChange={handleChange}
-          onBlur={handleBlur}
+          onChange={(e) => handleChange({ target: { name: 'nome', value: e.target.value } })}
+          onBlur={(e) => handleBlur({ target: { name: 'nome', value: e.target.value } })}
           placeholder="Seu nome completo"
           error={tocados.nome ? errosCampo.nome : ''}
           icon={<IconeUsuario />}
@@ -144,8 +144,8 @@ export function RegisterForm() {
           required
           type="email"
           value={campos.email}
-          onChange={handleChange}
-          onBlur={handleBlur}
+          onChange={(e) => handleChange({ target: { name: 'email', value: e.target.value } })}
+          onBlur={(e) => handleBlur({ target: { name: 'email', value: e.target.value } })}
           placeholder="usuario@ufop.edu.br"
           error={tocados.email ? errosCampo.email : ''}
           icon={<IconeEmail />}
@@ -157,8 +157,8 @@ export function RegisterForm() {
           required
           type="password"
           value={campos.senha}
-          onChange={handleChange}
-          onBlur={handleBlur}
+          onChange={(e) => handleChange({ target: { name: 'senha', value: e.target.value } })}
+          onBlur={(e) => handleBlur({ target: { name: 'senha', value: e.target.value } })}
           placeholder="••••••••"
           error={tocados.senha ? errosCampo.senha : ''}
           icon={<IconeSenha />}
