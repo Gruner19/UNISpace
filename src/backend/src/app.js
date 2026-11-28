@@ -63,6 +63,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
 
   const service = new ReservaService(repository, prioridadeService);
   const controller = new ReservaController(service);
+  const obterAgora = typeof opcoesServidor.obterAgora === 'function' ? opcoesServidor.obterAgora : null;
 
   const usuarioRepository = new UsuarioRepository(dadosSeed.usuarios || []);
   const authService = new AuthService(usuarioRepository);
