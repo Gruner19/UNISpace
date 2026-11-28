@@ -179,6 +179,34 @@ async function loginReal(email, senha) {
   return { usuario: dados.usuario, token: dados.token };
 }
 
+/**
+ * Realiza o registro de um novo usuário via API real.
+ * @param {string} nome - Nome do usuário
+ * @param {string} email - E-mail institucional
+ * @param {string} senha - Senha
+ * @returns {Promise<{ usuario: object }>}
+ */
+async function registrarReal(nome, email, senha) {
+  const resposta = await fetch(`${API_BASE}/auth/registrar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome, email: email.trim().toLowerCase(), senha }),
+  });
+
+  const dados = await resposta.json();
+
+  if (!resposta.ok) {
+    const erro = new Error(
+      dados?.erro?.mensagem || 'Erro ao realizar o registro.'
+    );
+    erro.codigo = dados?.erro?.codigo || 'ERRO_REGISTRO';
+    erro.status = resposta.status;
+    throw erro;
+  }
+
+  return { usuario: dados.dados };
+}
+
 // ---------------------------------------------------------------------------
 // API pública do serviço
 // ---------------------------------------------------------------------------
@@ -199,6 +227,22 @@ export async function login(email, senha) {
     return loginReal(email, senha);
   }
   return loginSimulado(email, senha);
+}
+
+/**
+ * Realiza o registro de um novo usuário.
+ *
+ * @param {string} nome - Nome
+ * @param {string} email - E-mail
+ * @param {string} senha - Senha
+ * @returns {Promise<{ usuario: object }>}
+ * @throws {Error} Se o registro falhar.
+ */
+export async function registrar(nome, email, senha) {
+  if (usarBackendReal) {
+    return registrarReal(nome, email, senha);
+  }
+  throw new Error('Registro não disponível no modo de simulação.');
 }
 
 /**
