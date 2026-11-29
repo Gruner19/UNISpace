@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 'use strict';
 
 const { execFileSync } = require('node:child_process');
@@ -7,7 +6,7 @@ const path = require('node:path');
 
 const raiz = path.resolve(__dirname, '..');
 const diretorios = ['src', 'tests'];
-const arquivos = [];
+const archivos = [];
 
 function coletarArquivosJavaScript(diretorio) {
   for (const entrada of fs.readdirSync(diretorio, { withFileTypes: true })) {
@@ -15,7 +14,7 @@ function coletarArquivosJavaScript(diretorio) {
     if (entrada.isDirectory()) {
       coletarArquivosJavaScript(caminho);
     } else if (entrada.name.endsWith('.js')) {
-      arquivos.push(caminho);
+      archivos.push(caminho);
     }
   }
 }
@@ -27,50 +26,17 @@ for (const diretorio of diretorios) {
   }
 }
 
-for (const arquivo of arquivos) {
-  execFileSync(process.execPath, ['--check', arquivo], { stdio: 'inherit' });
-}
+let erros = 0;
+console.log('Verificando sintaxe JavaScript...\n');
 
-console.log(`Sintaxe JavaScript validada em ${arquivos.length} arquivo(s).`);
-=======
-#!/usr/bin/env node
-/**
- * verificar-sintaxe.js
- * Verifica a sintaxe de todos os arquivos .js do backend.
- * Script ejecutado por `npm run build`.
- */
-
-const { execSync } = require('child_process');
-const path = require('path');
-const fs = require('fs');
-
-function verificarSintaxe(arquivo) {
+for (const arquivo of archivos) {
   try {
-    require('vm').createScript(fs.readFileSync(arquivo, 'utf8'), {
-      filename: arquivo,
-    });
+    execFileSync(process.execPath, ['--check', arquivo], { stdio: 'inherit' });
     console.log(`✓ ${arquivo}`);
-    return true;
   } catch (erro) {
     console.error(`✗ ${arquivo}`);
-    console.error(`  Erro: ${erro.message}`);
-    return false;
+    erros++;
   }
-}
-
-const srcDir = path.join(__dirname, '..', 'src');
-let erros = 0;
-
-console.log('Verificando sintaxe do backend...\n');
-
-for (const file of fs.readdirSync(srcDir).flatMap(dir => {
-  const fullPath = path.join(srcDir, dir);
-  if (fs.statSync(fullPath).isDirectory()) {
-    return fs.readdirSync(fullPath).map(f => path.join(fullPath, f)).filter(f => f.endsWith('.js') || f.endsWith('.mjs'));
-  }
-  return [];
-})) {
-  if (!verificarSintaxe(file)) erros++;
 }
 
 if (erros > 0) {
@@ -78,6 +44,5 @@ if (erros > 0) {
   process.exit(1);
 }
 
-console.log('\n✓ Sintaxe OK - Build passou.');
+console.log(`\n✓ Sintaxe OK em ${archivos.length} arquivo(s).`);
 process.exit(0);
->>>>>>> main
