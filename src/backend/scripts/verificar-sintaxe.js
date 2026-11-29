@@ -1,41 +1,42 @@
-#!/usr/bin/env node
-/**
- * verificar-sintaxe.js
- * Verifica a sintaxe de todos os arquivos .js do backend.
- * Script ejecutado por `npm run build`.
- */
+'use strict';
 
-const { execSync } = require('child_process');
-const path = require('path');
-const fs = require('fs');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
-function verificarSintaxe(arquivo) {
-  try {
-    require('vm').createScript(fs.readFileSync(arquivo, 'utf8'), {
-      filename: arquivo,
-    });
-    console.log(`✓ ${arquivo}`);
-    return true;
-  } catch (erro) {
-    console.error(`✗ ${arquivo}`);
-    console.error(`  Erro: ${erro.message}`);
-    return false;
+const raiz = path.resolve(__dirname, '..');
+const diretorios = ['src', 'tests'];
+const archivos = [];
+
+function coletarArquivosJavaScript(diretorio) {
+  for (const entrada of fs.readdirSync(diretorio, { withFileTypes: true })) {
+    const caminho = path.join(diretorio, entrada.name);
+    if (entrada.isDirectory()) {
+      coletarArquivosJavaScript(caminho);
+    } else if (entrada.name.endsWith('.js')) {
+      archivos.push(caminho);
+    }
   }
 }
 
-const srcDir = path.join(__dirname, '..', 'src');
-let erros = 0;
-
-console.log('Verificando sintaxe do backend...\n');
-
-for (const file of fs.readdirSync(srcDir).flatMap(dir => {
-  const fullPath = path.join(srcDir, dir);
-  if (fs.statSync(fullPath).isDirectory()) {
-    return fs.readdirSync(fullPath).map(f => path.join(fullPath, f)).filter(f => f.endsWith('.js') || f.endsWith('.mjs'));
+for (const diretorio of diretorios) {
+  const caminho = path.join(raiz, diretorio);
+  if (fs.existsSync(caminho)) {
+    coletarArquivosJavaScript(caminho);
   }
-  return [];
-})) {
-  if (!verificarSintaxe(file)) erros++;
+}
+
+let erros = 0;
+console.log('Verificando sintaxe JavaScript...\n');
+
+for (const arquivo of archivos) {
+  try {
+    execFileSync(process.execPath, ['--check', arquivo], { stdio: 'inherit' });
+    console.log(`✓ ${arquivo}`);
+  } catch (erro) {
+    console.error(`✗ ${arquivo}`);
+    erros++;
+  }
 }
 
 if (erros > 0) {
@@ -43,5 +44,5 @@ if (erros > 0) {
   process.exit(1);
 }
 
-console.log('\n✓ Sintaxe OK - Build passou.');
+console.log(`\n✓ Sintaxe OK em ${archivos.length} arquivo(s).`);
 process.exit(0);
