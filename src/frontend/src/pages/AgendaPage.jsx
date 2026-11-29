@@ -1,16 +1,15 @@
 /**
  * AgendaPage.jsx — Tela de agenda com filtros (implementação T5.2)
  *
- * Exibe a agenda de disponibilidade de espaços com:
- * - Filtro por tipo, capacidade e localização
- * - Visualização de disponibilidade (slots livres/ocupados)
- * - Seleccao de horario para reserva
+ * Exibe a agenda de disponibilidade de espaços com:
+ * - Filtro por tipo, capacidade e localização
+ * - Visualização de disponibilidade (slots livres/ocupados)
+ * - Seleção de horário para reserva
  */
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { buscarDisponibilidade } from '../services/availabilityService';
-import { DOMINIOS_INSTITUCIONAIS } from '../services/authService';
 
 const estilos = {
   page: {
@@ -157,7 +156,7 @@ const estilos = {
   },
 };
 
-const tiposEspacos = ['LABORATORIO', 'SALA_ESTUDO', 'AUDITORIO'];
+const tiposEspacos = ['LABORATORIO', 'SALA_ESTUDO', 'AUDITORIO', 'AREA_ESPORTIVA'];
 
 export function AgendaPage() {
   const { usuario, sair } = useAuth();
@@ -280,52 +279,74 @@ export function AgendaPage() {
               {new Date(filtros.data).toLocaleDateString('pt-BR')}
             </h3>
 
-            {disponibilidade.espacos?.length === 0 && (
+            {(!disponibilidade.espacos || disponibilidade.espacos.length === 0) && (
               <p>Nenhum espaço disponível para os filtros selecionados.</p>
             )}
 
-            {disponibilidade.espacos?.map((espaco) => (
-              <div key={espaco.id} style={estilos.spaceCard}>
-                <div style={estilos.spaceHeader}>
-                  <span style={estilos.spaceName}>{espaco.nome}</span>
-                  <span
-                    style={{
-                      ...estilos.badge,
-                      ...(espaco.disponivel ? estilos.badgeLivre : estilos.badgeOcupado),
-                    }}
-                  >
-                    {espaco.disponivel ? 'Livre' : 'Ocupado'}
-                  </span>
-                </div>
+            {disponibilidade.espacos?.map((espaco) => {
+              const dia =
+                (espaco.dias || []).find((d) => d.data === filtros.data) ||
+                (espaco.dias || [])[0];
+              const slots = dia?.slots || [];
+              const slotsLivres = slots.filter((s) => s.status === 'LIVRE');
+              const slotsIndisponiveis = slots.filter(
+                (s) => s.status === 'OCUPADO' || s.status === 'BLOQUEADO'
+              );
 
-                <div style={estilos.spaceInfo}>
-                  <p>
-                    <strong>Tipo:</strong> {espaco.tipo.replace('_', ' ')}
-                  </p>
-                  <p>
-                    <strong>Capacidade:</strong> {espaco.capacidade} pessoas
-                  </p>
-                  <p>
-                    <strong>Localização:</strong> {espaco.localizacao}
-                  </p>
-                </div>
+              return (
+                <div key={espaco.espacoId} style={estilos.spaceCard}>
+                  <div style={estilos.spaceHeader}>
+                    <span style={estilos.spaceName}>{espaco.nome}</span>
+                    <span
+                      style={{
+                        ...estilos.badge,
+                        ...(espaco.totalmenteLivre ? estilos.badgeLivre : estilos.badgeOcupado),
+                      }}
+                    >
+                      {espaco.totalmenteLivre ? 'Livre' : 'Ocupado'}
+                    </span>
+                  </div>
 
-                {espaco.disponivel && espaco.slotsLivre && (
+                  <div style={estilos.spaceInfo}>
+                    <p>
+                      <strong>Tipo:</strong> {espaco.tipo?.replace('_', ' ')}
+                    </p>
+                    <p>
+                      <strong>Capacidade:</strong> {espaco.capacidade} pessoas
+                    </p>
+                    <p>
+                      <strong>Localização:</strong> {espaco.localizacao}
+                    </p>
+                  </div>
+
                   <div>
                     <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>
                       <strong>Horários livres:</strong>
                     </p>
                     <div style={estilos.slots}>
-                      {espaco.slotsLivre.map((h) => (
-                        <span key={h} style={estilos.slot}>
-                          {h}
+                      {slotsLivres.length > 0 ? (
+                        slotsLivres.map((s) => (
+                          <span key={`${s.horarioInicio}-${s.horarioFim}`} style={estilos.slot}>
+                            {s.horarioInicio} - {s.horarioFim}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ fontSize: '0.875rem', color: '#ef4444' }}>
+                          Nenhum horário livre neste período.
                         </span>
-                      ))}
+                      )}
                     </div>
+
+                    {slotsIndisponiveis.length > 0 && (
+                      <p style={{ fontSize: '0.875rem', marginTop: '0.75rem', color: '#ef4444' }}>
+                        <strong>Horários ocupados/bloqueados:</strong>{' '}
+                        {slotsIndisponiveis.map((s) => `${s.horarioInicio}-${s.horarioFim}`).join(', ')}
+                      </p>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
         )}
       </main>

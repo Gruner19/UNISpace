@@ -57,7 +57,9 @@ export async function buscarDisponibilidade(filtros = {}) {
       throw new Error('Erro ao buscar disponibilidade.');
     }
 
-    return await resposta.json();
+    const dados = await resposta.json();
+    // O backend responde { sucesso, mensagem, dados: { ... } }
+    return dados?.dados ?? dados;
   }
 
   // Modo simulado
