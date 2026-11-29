@@ -296,13 +296,13 @@ export function MinhasReservas() {
               </p>
               <div style={styles.modalActions}>
                 <button
-                  style={styles.button buttonSecondary}
+                  style={{ ...styles.button, ...styles.buttonSecondary }}
                   onClick={cancelarModal}
                 >
                   Cancelar
                 </button>
                 <button
-                  style={styles.button buttonDanger}
+                  style={{ ...styles.button, ...styles.buttonDanger }}
                   onClick={confirmarCancelamento}
                 >
                   Confirmar
