@@ -5,6 +5,7 @@
  */
 function registrarRotasAuth(router, authController) {
   router.post('/api/v1/auth/login', authController.login);
+  router.post('/api/v1/auth/registrar', authController.registrar);
   return router;
 }
 

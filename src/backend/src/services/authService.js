@@ -1,5 +1,7 @@
+const { randomUUID } = require('node:crypto');
 const { validarPayloadLogin } = require('../validators/authValidator');
-const { verificarSenha } = require('../utils/senhaUtil');
+const { validarEmailInstitucional } = require('../validators/reservaValidator');
+const { verificarSenha, gerarHashSenha } = require('../utils/senhaUtil');
 const { gerarToken } = require('../utils/jwtUtil');
 const { ErroDominioReserva } = require('../utils/errosDominio');
 
@@ -72,6 +74,59 @@ class AuthService {
         perfil: usuario.perfil
       }
     };
+  }
+
+  /**
+   * Realiza o registro de um novo usuário.
+   * @param {object} payload - { nome, email, senha }
+   * @returns {Promise<object>} Dados do usuário registrado.
+   */
+  async registrar(payload) {
+    // 1. Validação básica de campos
+    if (!payload || typeof payload !== 'object') {
+      throw new ErroDominioReserva(
+        'CORPO_REQUISICAO_INVALIDO',
+        'O corpo da requisição deve ser um objeto JSON válido.',
+        400
+      );
+    }
+
+    const { nome, email, senha } = payload;
+    if (!nome || !email || !senha) {
+      throw new ErroDominioReserva(
+        'CAMPOS_OBRIGATORIOS',
+        'Nome, e-mail e senha são obrigatórios.',
+        400
+      );
+    }
+
+    // 2. Validação de e-mail institucional (RN-02) — usa a lista oficial de domínios
+    const emailNormalizado = email.trim().toLowerCase();
+    validarEmailInstitucional(emailNormalizado);
+
+    // 3. Verifica se e-mail já existe
+    const usuarioExistente = this.usuarioRepository.buscarPorEmail(emailNormalizado);
+    if (usuarioExistente) {
+      throw new ErroDominioReserva(
+        'EMAIL_JA_CADASTRADO',
+        'Este e-mail já está cadastrado no sistema.',
+        409
+      );
+    }
+
+    // 4. Criação e hash da senha
+    const senhaHash = gerarHashSenha(senha);
+
+    const novoUsuario = {
+      id: randomUUID(),
+      nome: nome.trim(),
+      emailInstitucional: emailNormalizado,
+      senhaHash,
+      perfil: 'ESTUDANTE',
+      ativo: true
+    };
+
+    return this.usuarioRepository.inserir(novoUsuario);
   }
 }
 

@@ -5,7 +5,7 @@ Os valores marcados como **[a definir]** serão decididos pelo grupo.
 | Código | Regra |
 |---|---|
 | RN-01 | Um espaço não pode ter duas reservas no mesmo horário. |
-| RN-02 | Só usuários com e-mail institucional podem fazer reservas. |
+| RN-02 | O registro e a reserva no sistema são exclusivos para usuários com e-mail institucional. |
 | RN-03 | Cada usuário tem uma cota máxima de horas de reserva por semana: **[a definir]**. |
 | RN-04 | A prioridade de reserva muda entre cursos e faculdades a cada período: **[a definir]**. |
 | RN-05 | Uma reserva só pode ser cancelada até **[a definir]** horas antes do início. |

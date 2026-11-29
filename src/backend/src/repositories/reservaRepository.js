@@ -90,7 +90,9 @@ class ReservaRepository {
             (r) =>
               r.usuarioId === usuarioId &&
               r.contabilizaCota === true &&
-              (r.status === 'CONFIRMADA' || r.status === 'CONCLUIDA')
+              (r.status === 'CONFIRMADA' ||
+                r.status === 'CONCLUIDA' ||
+                r.status === 'CANCELADA_USUARIO')
           ),
         inserirReserva: (dadosReserva) => {
           const id = dadosReserva.id || crypto.randomUUID();
@@ -102,6 +104,7 @@ class ReservaRepository {
             codigoConfirmacao,
             espacoId: dadosReserva.espacoId,
             usuarioId: dadosReserva.usuarioId,
+            cursoId: dadosReserva.cursoId ?? null,
             data: dadosReserva.data,
             horarioInicio: dadosReserva.horarioInicio,
             horarioFim: dadosReserva.horarioFim,

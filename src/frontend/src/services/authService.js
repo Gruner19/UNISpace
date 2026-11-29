@@ -27,6 +27,7 @@ export const DOMINIOS_INSTITUCIONAIS = [
   'unitru.edu.pe',
   'aluno.ufop.edu.br',
   'ufop.edu.br',
+  'unispace.edu.br',
 ];
 
 /**
@@ -153,13 +154,30 @@ async function loginSimulado(email, senha) {
  * @returns {Promise<{ usuario: object, token: string }>}
  */
 async function loginReal(email, senha) {
-  const resposta = await fetch(`${API_BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.trim().toLowerCase(), senha }),
-  });
+  let resposta;
+  try {
+    resposta = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), senha }),
+    });
+  } catch {
+    const erro = new Error(
+      'Não foi possível conectar ao servidor. Verifique se o backend está em execução.'
+    );
+    erro.codigo = 'FALHA_CONEXAO';
+    throw erro;
+  }
 
-  const dados = await resposta.json();
+  const texto = await resposta.text();
+  let dados = null;
+  if (texto) {
+    try {
+      dados = JSON.parse(texto);
+    } catch {
+      dados = null;
+    }
+  }
 
   if (!resposta.ok) {
     const erro = new Error(
@@ -170,13 +188,67 @@ async function loginReal(email, senha) {
     throw erro;
   }
 
-  if (!dados.sucesso || !dados.token || !dados.usuario) {
+  // O backend responde { sucesso, mensagem, dados: { token, usuario } }
+  const payload = dados?.dados;
+  if (!dados?.sucesso || !payload?.token || !payload?.usuario) {
     const erro = new Error('Resposta inesperada do servidor. Tente novamente.');
     erro.codigo = 'RESPOSTA_INVALIDA';
     throw erro;
   }
 
-  return { usuario: dados.usuario, token: dados.token };
+  return { usuario: payload.usuario, token: payload.token };
+}
+
+/**
+ * Realiza o registro de um novo usuário via API real.
+ * @param {string} nome - Nome do usuário
+ * @param {string} email - E-mail institucional
+ * @param {string} senha - Senha
+ * @returns {Promise<{ usuario: object }>}
+ */
+async function registrarReal(nome, email, senha) {
+  let resposta;
+  try {
+    resposta = await fetch(`${API_BASE}/auth/registrar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome, email: email.trim().toLowerCase(), senha }),
+    });
+  } catch {
+    const erro = new Error(
+      'Não foi possível conectar ao servidor. Verifique se o backend está em execução.'
+    );
+    erro.codigo = 'FALHA_CONEXAO';
+    throw erro;
+  }
+
+  const texto = await resposta.text();
+  let dados = null;
+  if (texto) {
+    try {
+      dados = JSON.parse(texto);
+    } catch {
+      dados = null;
+    }
+  }
+
+  if (!resposta.ok) {
+    const erro = new Error(
+      dados?.erro?.mensagem ||
+        `Erro ao realizar o registro (HTTP ${resposta.status}).`
+    );
+    erro.codigo = dados?.erro?.codigo || 'ERRO_REGISTRO';
+    erro.status = resposta.status;
+    throw erro;
+  }
+
+  if (!dados || !dados.sucesso) {
+    const erro = new Error('Resposta inesperada do servidor. Tente novamente.');
+    erro.codigo = 'RESPOSTA_INVALIDA';
+    throw erro;
+  }
+
+  return { usuario: dados.dados };
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +271,22 @@ export async function login(email, senha) {
     return loginReal(email, senha);
   }
   return loginSimulado(email, senha);
+}
+
+/**
+ * Realiza o registro de um novo usuário.
+ *
+ * @param {string} nome - Nome
+ * @param {string} email - E-mail
+ * @param {string} senha - Senha
+ * @returns {Promise<{ usuario: object }>}
+ * @throws {Error} Se o registro falhar.
+ */
+export async function registrar(nome, email, senha) {
+  if (usarBackendReal) {
+    return registrarReal(nome, email, senha);
+  }
+  throw new Error('Registro não disponível no modo de simulação.');
 }
 
 /**
