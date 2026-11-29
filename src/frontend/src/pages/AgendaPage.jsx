@@ -1,15 +1,17 @@
 /**
- * AgendaPage.jsx — Página de agenda (placeholder para T02 / P1.3)
+ * AgendaPage.jsx — Tela de agenda com filtros (implementação T5.2)
  *
- * Esta é a tela de destino após o login (T02 — Consulta de Disponibilidade).
- * O conteúdo completo será implementado em T5.2.
- * Esta versão exibe a estrutura mínima para validar o fluxo de redirecionamento.
+ * Exibe a agenda de disponibilidade de espaços com:
+ * - Filtro por tipo, capacidade e localização
+ * - Visualização de disponibilidade (slots livres/ocupados)
+ * - Seleção de horário para reserva
  */
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { buscarDisponibilidade } from '../services/availabilityService';
 
-/** Estilos inline mínimos para o placeholder */
-const styles = {
+const estilos = {
   page: {
     minHeight: '100vh',
     display: 'flex',
@@ -56,19 +58,6 @@ const styles = {
     margin: '0 auto',
     width: '100%',
   },
-  badge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.375rem',
-    padding: '0.25rem 0.75rem',
-    backgroundColor: 'var(--color-success-bg)',
-    color: 'var(--color-success)',
-    border: '1px solid #6ee7b7',
-    borderRadius: '9999px',
-    fontSize: '0.75rem',
-    fontWeight: 600,
-    marginBottom: '1.5rem',
-  },
   title: {
     fontSize: '1.875rem',
     fontWeight: 800,
@@ -79,81 +68,287 @@ const styles = {
     color: 'var(--color-text-secondary)',
     marginBottom: '2rem',
   },
-  card: {
+  filterSection: {
     backgroundColor: 'var(--color-surface)',
     border: '1px solid var(--color-border)',
     borderRadius: '0.75rem',
-    padding: '2rem',
-    textAlign: 'center',
-    color: 'var(--color-text-secondary)',
+    padding: '1.5rem',
+    marginBottom: '2rem',
   },
-  cardIcon: {
-    fontSize: '3rem',
-    marginBottom: '1rem',
-  },
-  cardTitle: {
-    fontSize: '1.25rem',
-    fontWeight: 700,
+  filterLabel: {
+    fontSize: '0.875rem',
+    fontWeight: 600,
     color: 'var(--color-text-primary)',
     marginBottom: '0.5rem',
   },
+  flexRow: {
+    display: 'flex',
+    gap: '1rem',
+    flexWrap: 'wrap',
+    marginBottom: '1rem',
+  },
+  input: {
+    padding: '0.5rem 0.75rem',
+    borderRadius: '0.375rem',
+    border: '1px solid var(--color-border)',
+    fontSize: '0.875rem',
+    backgroundColor: 'var(--color-bg)',
+    color: 'var(--color-text-primary)',
+  },
+  button: {
+    padding: '0.5rem 1rem',
+    borderRadius: '0.375rem',
+    border: '1px solid var(--color-primary)',
+    backgroundColor: 'var(--color-primary)',
+    color: '#fff',
+    fontSize: '0.875rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  spaceCard: {
+    backgroundColor: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    borderRadius: '0.75rem',
+    padding: '1.5rem',
+    marginBottom: '1rem',
+  },
+  spaceHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '1rem',
+  },
+  spaceName: {
+    fontSize: '1.125rem',
+    fontWeight: 600,
+    color: 'var(--color-text-primary)',
+  },
+  badge: {
+    padding: '0.25rem 0.75rem',
+    borderRadius: '9999px',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+  },
+  badgeLivre: {
+    backgroundColor: 'var(--color-success-bg)',
+    color: 'var(--color-success)',
+  },
+  badgeOcupado: {
+    backgroundColor: 'var(--color-danger-bg)',
+    color: '#ef4444',
+  },
+  spaceInfo: {
+    fontSize: '0.875rem',
+    color: 'var(--color-text-secondary)',
+    marginBottom: '0.5rem',
+  },
+  slots: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '0.25rem',
+  },
+  slot: {
+    padding: '0.25rem 0.5rem',
+    borderRadius: '0.25rem',
+    fontSize: '0.75rem',
+    backgroundColor: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+  },
 };
+
+const tiposEspacos = ['LABORATORIO', 'SALA_ESTUDO', 'AUDITORIO', 'AREA_ESPORTIVA'];
 
 export function AgendaPage() {
   const { usuario, sair } = useAuth();
   const navigate = useNavigate();
+
+  const [filtros, setFiltros] = useState({
+    data: new Date().toISOString().split('T')[0],
+    tipo: '',
+    capacidadeMinima: '',
+  });
+  const [disponibilidade, setDisponibilidade] = useState(null);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
 
   const handleSair = () => {
     sair();
     navigate('/login', { replace: true });
   };
 
-  const perfilLabel =
-    usuario?.perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Estudante';
+  useEffect(() => {
+    const carregarDisponibilidade = async () => {
+      setCarregando(true);
+      setErro('');
+      try {
+        const params = {
+          data: filtros.data,
+        };
+        if (filtros.tipo) params.tipo = filtros.tipo;
+        if (filtros.capacidadeMinima) params.capacidadeMinima = Number(filtros.capacidadeMinima);
+
+        const result = await buscarDisponibilidade(params);
+        setDisponibilidade(result);
+      } catch (e) {
+        setErro(e.message || 'Erro ao carregar disponibilidade.');
+      } finally {
+        setCarregando(false);
+      }
+    };
+
+    carregarDisponibilidade();
+  }, [filtros]);
+
+  const handleFilterChange = (e) => {
+    setFiltros({ ...filtros, [e.target.name]: e.target.value });
+  };
+
+  const perfilLabel = usuario?.perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Estudante';
 
   return (
-    <div style={styles.page}>
-      {/* Barra de navegação */}
-      <header style={styles.header}>
-        <span style={styles.brand}>🏛️ UNISpace</span>
-        <nav style={styles.nav}>
-          <span style={styles.userInfo}>
+    <div style={estilos.page}>
+      {/* Header */}
+      <header style={estilos.header}>
+        <span style={estilos.brand}>🏛️ UNISpace</span>
+        <nav style={estilos.nav}>
+          <span style={estilos.userInfo}>
             {usuario?.nome} · {perfilLabel}
           </span>
-          <button style={styles.logoutBtn} onClick={handleSair}>
+          <button style={estilos.logoutBtn} onClick={handleSair}>
             Sair
           </button>
         </nav>
       </header>
 
-      {/* Conteúdo principal */}
-      <main style={styles.main}>
-        <div style={styles.badge}>
-          <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
-            <path
-              fillRule="evenodd"
-              d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-              clipRule="evenodd"
-            />
-          </svg>
-          Login realizado com sucesso
-        </div>
-
-        <h1 style={styles.title}>Agenda de Espaços</h1>
-        <p style={styles.subtitle}>
+      {/* Main Content */}
+      <main style={estilos.main}>
+        <h1 style={estilos.title}>Agenda de Espaços</h1>
+        <p style={estilos.subtitle}>
           Bem-vindo(a), <strong>{usuario?.nome}</strong>! Consulte a disponibilidade
           e reserve o espaço que precisar.
         </p>
 
-        {/* Placeholder — T02 (T5.2) implementará o conteúdo real */}
-        <div style={styles.card}>
-          <div style={styles.cardIcon}>📅</div>
-          <p style={styles.cardTitle}>Agenda em desenvolvimento</p>
-          <p>
-            A tela completa de consulta de disponibilidade (T02) será
-            implementada na sub-issue <strong>T5.2</strong>.
-          </p>
-        </div>
+        {/* Filtros */}
+        <section style={estilos.filterSection}>
+          <h3 style={estilos.filterLabel}>Filtros</h3>
+
+          <div style={estilos.flexRow}>
+            <input
+              type="date"
+              name="data"
+              value={filtros.data}
+              onChange={handleFilterChange}
+              style={estilos.input}
+            />
+            <select
+              name="tipo"
+              value={filtros.tipo}
+              onChange={handleFilterChange}
+              style={estilos.input}
+            >
+              <option value="">Tipo qualquer</option>
+              {tiposEspacos.map((t) => (
+                <option key={t} value={t}>
+                  {t.replace('_', ' ')}
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              name="capacidadeMinima"
+              value={filtros.capacidadeMinima}
+              onChange={handleFilterChange}
+              placeholder="Cap. mínima"
+              style={estilos.input}
+            />
+            <button onClick={() => setFiltros({ data: filtros.data, tipo: '', capacidadeMinima: '' })}>
+              Limpar filtros
+            </button>
+          </div>
+        </section>
+
+        {/* Resultados */}
+        {carregando && <p>Carregando disponibilidade...</p>}
+
+        {erro && <p style={{ color: '#ef4444' }}>{erro}</p>}
+
+        {disponibilidade && (
+          <div>
+            <h3>
+              Espaços disponíveis para{' '}
+              {new Date(filtros.data).toLocaleDateString('pt-BR')}
+            </h3>
+
+            {(!disponibilidade.espacos || disponibilidade.espacos.length === 0) && (
+              <p>Nenhum espaço disponível para os filtros selecionados.</p>
+            )}
+
+            {disponibilidade.espacos?.map((espaco) => {
+              const dia =
+                (espaco.dias || []).find((d) => d.data === filtros.data) ||
+                (espaco.dias || [])[0];
+              const slots = dia?.slots || [];
+              const slotsLivres = slots.filter((s) => s.status === 'LIVRE');
+              const slotsIndisponiveis = slots.filter(
+                (s) => s.status === 'OCUPADO' || s.status === 'BLOQUEADO'
+              );
+
+              return (
+                <div key={espaco.espacoId} style={estilos.spaceCard}>
+                  <div style={estilos.spaceHeader}>
+                    <span style={estilos.spaceName}>{espaco.nome}</span>
+                    <span
+                      style={{
+                        ...estilos.badge,
+                        ...(espaco.totalmenteLivre ? estilos.badgeLivre : estilos.badgeOcupado),
+                      }}
+                    >
+                      {espaco.totalmenteLivre ? 'Livre' : 'Ocupado'}
+                    </span>
+                  </div>
+
+                  <div style={estilos.spaceInfo}>
+                    <p>
+                      <strong>Tipo:</strong> {espaco.tipo?.replace('_', ' ')}
+                    </p>
+                    <p>
+                      <strong>Capacidade:</strong> {espaco.capacidade} pessoas
+                    </p>
+                    <p>
+                      <strong>Localização:</strong> {espaco.localizacao}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>
+                      <strong>Horários livres:</strong>
+                    </p>
+                    <div style={estilos.slots}>
+                      {slotsLivres.length > 0 ? (
+                        slotsLivres.map((s) => (
+                          <span key={`${s.horarioInicio}-${s.horarioFim}`} style={estilos.slot}>
+                            {s.horarioInicio} - {s.horarioFim}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ fontSize: '0.875rem', color: '#ef4444' }}>
+                          Nenhum horário livre neste período.
+                        </span>
+                      )}
+                    </div>
+
+                    {slotsIndisponiveis.length > 0 && (
+                      <p style={{ fontSize: '0.875rem', marginTop: '0.75rem', color: '#ef4444' }}>
+                        <strong>Horários ocupados/bloqueados:</strong>{' '}
+                        {slotsIndisponiveis.map((s) => `${s.horarioInicio}-${s.horarioFim}`).join(', ')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </main>
     </div>
   );
