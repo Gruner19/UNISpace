@@ -50,6 +50,9 @@ class UsuarioRepository {
    * @returns {object} Usuário criado
    */
   inserir(usuario) {
+    if (this._usuarios.has(usuario.id)) {
+      throw new Error(`Usuário com ID ${usuario.id} já existe.`);
+    }
     this._usuarios.set(usuario.id, { ...usuario });
     return { ...usuario };
   }

@@ -109,6 +109,30 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
+    // POST /api/v1/auth/registrar
+    if (req.method === 'POST' && req.url === '/api/v1/auth/registrar') {
+      let rawBody = '';
+      req.on('data', (chunk) => {
+        rawBody += chunk;
+      });
+      req.on('end', async () => {
+        try {
+          req.body = rawBody ? JSON.parse(rawBody) : {};
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(
+            JSON.stringify({
+              sucesso: false,
+              erro: { codigo: 'JSON_INVALIDO', mensagem: 'Corpo JSON malformado.' }
+            })
+          );
+          return;
+        }
+        await authController.registrar(req, res);
+      });
+      return;
+    }
+
     // POST /api/v1/reservas
     if (req.method === 'POST' && req.url === '/api/v1/reservas') {
       let rawBody = '';

@@ -7,6 +7,45 @@ class AuthController {
   constructor(authService) {
     this.authService = authService;
     this.login = this.login.bind(this);
+    this.registrar = this.registrar.bind(this);
+  }
+
+  /**
+   * Trata a requisição de registro: POST /api/v1/auth/registrar
+   * @param {object} req
+   * @param {object} res
+   */
+  async registrar(req, res) {
+    try {
+      const payload = req.body || {};
+      const usuario = await this.authService.registrar(payload);
+
+      return this._enviarJson(res, 201, {
+        sucesso: true,
+        mensagem: 'Usuário registrado com sucesso.',
+        dados: { id: usuario.id, email: usuario.emailInstitucional }
+      });
+    } catch (erro) {
+      if (erro instanceof ErroDominioReserva) {
+        return this._enviarJson(res, erro.statusHttp, {
+          sucesso: false,
+          erro: {
+            codigo: erro.codigo,
+            mensagem: erro.mensagem,
+            detalhes: erro.detalhes
+          }
+        });
+      }
+
+      console.error('[AuthController.registrar] Erro inesperado:', erro);
+      return this._enviarJson(res, 500, {
+        sucesso: false,
+        erro: {
+          codigo: 'ERRO_INTERNO_SERVIDOR',
+          mensagem: 'Ocorreu um erro interno ao processar o registro.'
+        }
+      });
+    }
   }
 
   /**
