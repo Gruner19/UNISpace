@@ -9,6 +9,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 
 import { RutaProtegida } from './RutaProtegida';
 import { LoginPage } from '../pages/LoginPage';
+import { RegisterPage } from '../pages/RegisterPage';
 import { AgendaPage } from '../pages/AgendaPage';
 import { MinhasReservas } from '../pages/MinhasReservas';
 
@@ -20,6 +21,7 @@ export function AppRoutes() {
 
       {/* Rota pública: login */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/registrar" element={<RegisterPage />} />
 
       {/* Rotas protegidas */}
       <Route

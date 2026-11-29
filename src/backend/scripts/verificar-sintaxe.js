@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const raiz = path.resolve(__dirname, '..');
 const diretorios = ['src', 'tests'];
-const archivos = [];
+const arquivos = [];
 
 function coletarArquivosJavaScript(diretorio) {
   for (const entrada of fs.readdirSync(diretorio, { withFileTypes: true })) {
@@ -14,7 +14,7 @@ function coletarArquivosJavaScript(diretorio) {
     if (entrada.isDirectory()) {
       coletarArquivosJavaScript(caminho);
     } else if (entrada.name.endsWith('.js')) {
-      archivos.push(caminho);
+      arquivos.push(caminho);
     }
   }
 }
@@ -29,7 +29,7 @@ for (const diretorio of diretorios) {
 let erros = 0;
 console.log('Verificando sintaxe JavaScript...\n');
 
-for (const arquivo of archivos) {
+for (const arquivo of arquivos) {
   try {
     execFileSync(process.execPath, ['--check', arquivo], { stdio: 'inherit' });
     console.log(`✓ ${arquivo}`);
@@ -44,5 +44,5 @@ if (erros > 0) {
   process.exit(1);
 }
 
-console.log(`\n✓ Sintaxe OK em ${archivos.length} arquivo(s).`);
+console.log(`\n✓ Sintaxe OK em ${arquivos.length} arquivo(s).`);
 process.exit(0);

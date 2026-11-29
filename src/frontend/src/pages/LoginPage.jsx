@@ -5,7 +5,7 @@
  * tarjeta central branca de alta fidelidade visual, responsivo e polido.
  */
 import { useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 
 import { useAuth } from '../context/AuthContext';
 import { LoginForm } from '../features/auth/LoginForm';
@@ -46,6 +46,15 @@ export function LoginPage() {
 
           {/* Formulário Interativo */}
           <LoginForm />
+
+          <div style={{ marginTop: '1rem', textAlign: 'center' }}>
+            <span style={{ color: 'var(--color-text-secondary, #666)' }}>
+              Ainda não tem conta?{' '}
+            </span>
+            <Link to="/registrar" style={{ color: 'var(--color-primary, #0056b3)', fontWeight: 600 }}>
+              Cadastre-se
+            </Link>
+          </div>
 
           {/* Dica de Domínio Institucional */}
           <aside className="institutional-badge" aria-label="Informação institucional">
