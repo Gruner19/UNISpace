@@ -68,7 +68,6 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
   const usuarioRepository = new UsuarioRepository(dadosSeed.usuarios || []);
   const authService = new AuthService(usuarioRepository);
   const authController = new AuthController(authService);
-  const obterAgora = typeof opcoesServidor.obterAgora === 'function' ? opcoesServidor.obterAgora : null;
 
   const server = http.createServer((req, res) => {
     // Healthcheck
