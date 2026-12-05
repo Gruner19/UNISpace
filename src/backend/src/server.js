@@ -12,7 +12,9 @@ server.listen(config.porta, config.host, () => {
   console.log(`UNISpace API iniciada em http://${hostExibicao}:${config.porta}`);
   console.log(`Ambiente: ${config.nodeEnv}`);
   console.log(`Espaços carregados: ${repository.espacos.size}`);
-  console.log('Endpoints disponíveis: GET /health | POST /api/v1/reservas');
+  console.log(
+    'Endpoints disponíveis: GET /health | GET /api/v1/espacos | GET /api/v1/espacos/disponibilidade | POST /api/v1/auth/login | POST /api/v1/auth/registrar | POST /api/v1/reservas | GET /api/v1/prioridades/atual | POST /api/v1/prioridades/calcular'
+  );
   console.log(
     'Exemplo de espaço para reserva: espaco-lab-01 | usuário: user-demo-1 / demo@aluno.ufop.edu.br'
   );
