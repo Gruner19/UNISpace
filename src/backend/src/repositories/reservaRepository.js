@@ -216,6 +216,19 @@ class ReservaRepository {
   }
 
   /**
+   * Lista as reservas CONFIRMADAS de um usuário específico (fuera de transação;
+   * usado para consultas de cota/saldo).
+   * @param {string} usuarioId
+   * @returns {Array<object>}
+   */
+  listarReservasConfirmadasPorUsuario(usuarioId) {
+    return Array.from(this.reservas.values()).filter(
+      (reserva) =>
+        reserva.usuarioId === usuarioId && reserva.status === 'CONFIRMADA'
+    );
+  }
+
+  /**
    * Registra uma notificação na fila em memória (efeito colateral fire-and-forget;
    * não entra no rollback de reservas/auditoria).
    * @param {object} notificacao

@@ -14,6 +14,10 @@ const { PrioridadeRepository } = require('./repositories/prioridadeRepository');
 const { PrioridadeService } = require('./services/prioridadeService');
 const { PrioridadeController } = require('./controllers/prioridadeController');
 const { identificarUsuarioOpcional, autorizarPerfil } = require('./middlewares/authMiddleware');
+const { REGRAS_NEGOCIO } = require('./config/regrasNegocio');
+const { EspacoRepository } = require('./repositories/espacoRepository');
+const { EspacoService } = require('./services/espacoService');
+const { EspacoController } = require('./controllers/espacoController');
 
 /**
  * Lê o corpo JSON da requisição (compatível com o servidor HTTP nativo).
@@ -72,6 +76,11 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
   const disponibilidadeRepository = new DisponibilidadeRepository(repository);
   const disponibilidadeService = new DisponibilidadeService(disponibilidadeRepository);
   const disponibilidadeController = new DisponibilidadeController(disponibilidadeService);
+
+  // P1.2: catálogo de espaços (GET /api/v1/espacos)
+  const espacoRepository = new EspacoRepository(dadosSeed);
+  const espacoService = new EspacoService(espacoRepository);
+  const espacoController = new EspacoController(espacoService);
 
   const usuarioRepository = new UsuarioRepository(dadosSeed.usuarios || []);
   const authService = new AuthService(usuarioRepository);
@@ -185,6 +194,41 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
+    // T7.1: DELETE /api/v1/reservas/:reservaId  |  PUT /api/v1/reservas/:reservaId/cancelar
+    const pathname = req.url.split('?')[0];
+    const mCancelamentoDelete =
+      req.method === 'DELETE' && pathname.match(/^\/api\/v1\/reservas\/([^\/]+)$/);
+    const mCancelamentoPut =
+      req.method === 'PUT' && pathname.match(/^\/api\/v1\/reservas\/([^\/]+)\/cancelar$/);
+    const mCancelamento = mCancelamentoDelete || mCancelamentoPut;
+
+    if (mCancelamento) {
+      (async () => {
+        let corpo = {};
+        try {
+          corpo = await lerCorpoJson(req);
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(
+            JSON.stringify({
+              sucesso: false,
+              erro: { codigo: 'JSON_INVALIDO', mensagem: 'Corpo JSON malformado.' }
+            })
+          );
+          return;
+        }
+        req.body = corpo;
+        req.params = { reservaId: decodeURIComponent(mCancelamento[1]) };
+        if (obterAgora) {
+          req.dataHoraReferencia = obterAgora();
+        }
+        identificarUsuarioOpcional(req);
+
+        await controller.cancelarReserva(req, res);
+      })();
+      return;
+    }
+
     // P2.2: GET /api/v1/prioridades/atual?espacoId=...&semana=YYYY-MM-DD
     const urlObj = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && urlObj.pathname === '/api/v1/prioridades/atual') {
@@ -279,6 +323,85 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
+    // P1.2: POST /api/v1/espacos (criar espaço)
+    if (req.method === 'POST' && urlObj.pathname === '/api/v1/espacos') {
+      (async () => {
+        await espacoController.criarEspaco(req, res);
+      })();
+      return;
+    }
+
+    // P1.2: PUT /api/v1/espacos/:id (atualizar espaço)
+    if (req.method === 'PUT' && urlObj.pathname.startsWith('/api/v1/espacos/')) {
+      (async () => {
+        const id = urlObj.pathname.split('/')[3];
+        req.params = { id };
+        await espacoController.atualizarEspaco(req, res);
+      })();
+      return;
+    }
+
+    // P1.2: DELETE /api/v1/espacos/:id (desativar espaço - soft delete)
+    if (req.method === 'DELETE' && urlObj.pathname.startsWith('/api/v1/espacos/')) {
+      (async () => {
+        const id = urlObj.pathname.split('/')[3];
+        req.params = { id };
+        await espacoController.desativarEspaco(req, res);
+      })();
+      return;
+    }
+
+    // P1.2: GET /api/v1/espacos (catálogo de espaços)
+    if (req.method === 'GET' && urlObj.pathname === '/api/v1/espacos') {
+      (async () => {
+        await espacoController.listarEspacos(req, res);
+      })();
+      return;
+    }
+
+    // P2.1: GET /api/v1/cota/saldo (saldo semanal de horas do usuário)
+    if (req.method === 'GET' && urlObj.pathname === '/api/v1/cota/saldo') {
+      (async () => {
+        identificarUsuarioOpcional(req);
+
+        if (!req.usuario || !req.usuario.id) {
+          res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(
+            JSON.stringify({
+              sucesso: false,
+              erro: { codigo: 'USUARIO_NAO_AUTENTICADO', mensagem: 'É necessário estar autenticado para consultar a cota.' }
+            })
+          );
+          return;
+        }
+
+        const usuarioId = req.usuario.id;
+        const reservasDoUsuario = reservaRepository.listarReservasConfirmadasPorUsuario(usuarioId);
+
+        const minutosUsadosNaSemana = reservasDoUsuario.reduce(
+          (acc, r) => acc + (r.duracaoMinutos || 0),
+          0
+        );
+        const horasUsadasNaSemana = minutosUsadosNaSemana / 60;
+        const cotaMaximaHoras = REGRAS_NEGOCIO.COTA_SEMANAL_MAXIMA_HORAS;
+        const maxReservasAtivas = REGRAS_NEGOCIO.MAX_RESERVAS_ATIVAS_FUTURAS;
+        const reservasAtivasCount = reservasDoUsuario.length;
+
+        return this._enviarJson(res, 200, {
+          sucesso: true,
+          dados: {
+            cotaMaximaHoras,
+            horasUsadas: horasUsadasNaSemana.toFixed(1),
+            horasDisponiveis: (cotaMaximaHoras - horasUsadasNaSemana).toFixed(1),
+            reservasAtivas: reservasAtivasCount,
+            maxReservasAtivas,
+            dentroDaCota: horasUsadasNaSemana <= cotaMaximaHoras
+          }
+        });
+      })();
+      return;
+    }
+
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ sucesso: false, erro: { codigo: 'ROTA_NAO_ENCONTRADA' } }));
   });
@@ -296,7 +419,10 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
     authController,
     prioridadeRepository,
     prioridadeService,
-    prioridadeController
+    prioridadeController,
+    espacoRepository,
+    espacoService,
+    espacoController
   };
 }
 
