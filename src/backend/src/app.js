@@ -14,6 +14,7 @@ const { PrioridadeRepository } = require('./repositories/prioridadeRepository');
 const { PrioridadeService } = require('./services/prioridadeService');
 const { PrioridadeController } = require('./controllers/prioridadeController');
 const { identificarUsuarioOpcional, autorizarPerfil } = require('./middlewares/authMiddleware');
+const { REGRAS_NEGOCIO } = require('./config/regrasNegocio');
 const { EspacoRepository } = require('./repositories/espacoRepository');
 const { EspacoService } = require('./services/espacoService');
 const { EspacoController } = require('./controllers/espacoController');
@@ -322,10 +323,81 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
+    // P1.2: POST /api/v1/espacos (criar espaço)
+    if (req.method === 'POST' && urlObj.pathname === '/api/v1/espacos') {
+      (async () => {
+        await espacoController.criarEspaco(req, res);
+      })();
+      return;
+    }
+
+    // P1.2: PUT /api/v1/espacos/:id (atualizar espaço)
+    if (req.method === 'PUT' && urlObj.pathname.startsWith('/api/v1/espacos/')) {
+      (async () => {
+        const id = urlObj.pathname.split('/')[3];
+        req.params = { id };
+        await espacoController.atualizarEspaco(req, res);
+      })();
+      return;
+    }
+
+    // P1.2: DELETE /api/v1/espacos/:id (desativar espaço - soft delete)
+    if (req.method === 'DELETE' && urlObj.pathname.startsWith('/api/v1/espacos/')) {
+      (async () => {
+        const id = urlObj.pathname.split('/')[3];
+        req.params = { id };
+        await espacoController.desativarEspaco(req, res);
+      })();
+      return;
+    }
+
     // P1.2: GET /api/v1/espacos (catálogo de espaços)
     if (req.method === 'GET' && urlObj.pathname === '/api/v1/espacos') {
       (async () => {
         await espacoController.listarEspacos(req, res);
+      })();
+      return;
+    }
+
+    // P2.1: GET /api/v1/cota/saldo (saldo semanal de horas do usuário)
+    if (req.method === 'GET' && urlObj.pathname === '/api/v1/cota/saldo') {
+      (async () => {
+        identificarUsuarioOpcional(req);
+
+        if (!req.usuario || !req.usuario.id) {
+          res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(
+            JSON.stringify({
+              sucesso: false,
+              erro: { codigo: 'USUARIO_NAO_AUTENTICADO', mensagem: 'É necessário estar autenticado para consultar a cota.' }
+            })
+          );
+          return;
+        }
+
+        const usuarioId = req.usuario.id;
+        const reservasDoUsuario = reservaRepository.listarReservasConfirmadasPorUsuario(usuarioId);
+
+        const minutosUsadosNaSemana = reservasDoUsuario.reduce(
+          (acc, r) => acc + (r.duracaoMinutos || 0),
+          0
+        );
+        const horasUsadasNaSemana = minutosUsadosNaSemana / 60;
+        const cotaMaximaHoras = REGRAS_NEGOCIO.COTA_SEMANAL_MAXIMA_HORAS;
+        const maxReservasAtivas = REGRAS_NEGOCIO.MAX_RESERVAS_ATIVAS_FUTURAS;
+        const reservasAtivasCount = reservasDoUsuario.length;
+
+        return this._enviarJson(res, 200, {
+          sucesso: true,
+          dados: {
+            cotaMaximaHoras,
+            horasUsadas: horasUsadasNaSemana.toFixed(1),
+            horasDisponiveis: (cotaMaximaHoras - horasUsadasNaSemana).toFixed(1),
+            reservasAtivas: reservasAtivasCount,
+            maxReservasAtivas,
+            dentroDaCota: horasUsadasNaSemana <= cotaMaximaHoras
+          }
+        });
       })();
       return;
     }
