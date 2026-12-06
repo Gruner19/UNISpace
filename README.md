@@ -1,152 +1,170 @@
-# UNISpace
+# UNISpace — Release v1.0
 
 Plataforma web que centraliza a reserva dos espaços compartilhados da universidade, evitando conflitos de horário e garantindo o uso equitativo entre estudantes de todos os cursos e faculdades.
 
 ---
 
-## Ideia geral do projeto
+## Visão Geral do Projeto
 
-Hoje a reserva de salas de estudo, laboratórios, auditórios e áreas esportivas é controlada de forma informal (papel, planilhas e mensagens), o que gera conflitos de horário, falta de visibilidade da disponibilidade, uso concentrado em poucos cursos e nenhum histórico das reservas.
+A reserva informal de salas de estudo, laboratórios, auditórios e áreas esportivas por papel, planilhas ou mensagens gera conflitos de horário, falta de visibilidade, uso concentrado em poucos cursos e ausência de histórico auditável.
 
-O **UNISpace** é a ideia de uma plataforma única, acessível pela web, onde qualquer membro da comunidade universitária consulta a disponibilidade dos espaços e faz uma reserva em poucos passos. O sistema mantém **uma única agenda por espaço**, valida automaticamente cada pedido (impedindo sobreposições) e aplica **regras de equidade** — cotas de uso e prioridade rotativa — para distribuir os espaços entre todos os cursos e faculdades.
-
-- **Objetivo geral:** centralizar a gestão e a reserva dos espaços compartilhados da universidade, eliminando conflitos de horário e promovendo o uso equitativo desses recursos.
-- **Público-alvo:** estudantes, docentes, grupos de pesquisa, centros acadêmicos, times esportivos, responsáveis pelos espaços e a gestão administrativa da universidade.
+O **UNISpace** resolve esse problema oferecendo uma **plataforma web cliente-servidor** com:
+- **Agenda única por espaço** com consulta de disponibilidade em tempo real e filtros por tipo, data, horário e capacidade (`T5`).
+- **Reserva atômica anti-conflito (ACID)** que impede dupla confirmação mesmo sob requisições simultâneas (`RN-01`, `RN-10`) e bloqueio físico no PostgreSQL via `EXCLUDE USING gist` (`T6.1`, `T6.2`).
+- **Regras de equidade**: cota semanal de 6h e limite de 2 reservas futuras ativas por usuário (`RN-03`), prioridade rotativa semanal entre cursos com janela exclusiva de 24h em horário nobre (`RN-04`) e política de cancelamento com prazo de 2h (`RN-05`).
+- **Gestão administrativa completa**: autenticação JWT com e-mail institucional (`RN-02`), CRUD de espaços com soft-delete (`RN-12`), bloqueios soberanos por manutenção com cancelamento em cascata e notificação aos afetados (`RN-06`, `RN-07`), fila de aprovação de reservas especiais (`T9`) e auditoria imutável (`RN-13`).
 
 ---
 
-## Estrutura do repositório
+## Capturas de Tela (v1.0)
 
-```
+| Login Institucional (`T01`) | Agenda e Disponibilidade (`T02`) |
+|:---:|:---:|
+| ![Login UNISpace](docs/img/t01-login.png) | ![Agenda UNISpace](docs/img/t02-consulta-disponibilidade.png) |
+
+| Minhas Reservas (`T05`) | Painel Administrativo de Espaços (`T06`) |
+|:---:|:---:|
+| ![Minhas Reservas](docs/img/t05-minhas-reservas.png) | ![Admin Espaços](docs/img/t06-gestao-espacos.png) |
+
+Veja todas as capturas e descrições completas em [`docs/interfaces.md`](docs/interfaces.md).
+
+---
+
+## Stack Tecnológica ([ADR-001](docs/arquitetura/adr-001-stack.md))
+
+| Camada | Tecnologia |
+|---|---|
+| **Frontend** | React 18 + Vite 6 + React Router 6 + Vitest & Testing Library |
+| **Backend** | Node.js (>= 18) HTTP API modular em camadas (`routes`, `controllers`, `services`, `repositories`, `validators`, `middlewares`) + JWT |
+| **Banco de Dados** | PostgreSQL 15+ (migrações SQL com `btree_gist` e triggers de auditoria em `src/database/migracoes/`) + repositório em memória para execução local imediata |
+| **CI/CD** | GitHub Actions (`.github/workflows/ci.yml`) executando build + testes de backend e frontend em cada PR |
+
+---
+
+## Estrutura do Repositório
+
+```text
 UNISpace/
 ├── .github/
+│   ├── workflows/ci.yml                  # CI automatizado (Backend + Frontend)
 │   ├── ISSUE_TEMPLATE/subissue-codigo.md
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── docs/
-│   ├── arquitetura/
-│   │   └── adr-001-stack.md      # decisão de stack (P0.1)
-│   ├── casos-de-uso/             # especificações dos casos de uso
-│   ├── diagramas/                # casos de uso, classes e sequência
-│   ├── img/                      # imagens e protótipos das telas
-│   ├── requisitos/               # histórias de usuário, regras de negócio e glossário
-│   ├── testes/
-│   │   └── plano-aceitacao.md    # plano de aceitação (P3.1)
-│   ├── interfaces.md             # especificação das telas
-│   └── planejamento-sprints.md   # calendário, papéis e backlog
+│   ├── arquitetura/adr-001-stack.md      # Decisão arquitetural da stack (P0.1)
+│   ├── casos-de-uso/                     # Especificações detalhadas (CU-02, CU-03, CU-05, Registro)
+│   ├── diagramas/                        # Casos de uso (T4), Classes (T15) e Sequência (T16)
+│   ├── img/                              # Capturas reais das telas (P3.2)
+│   ├── requisitos/                       # Histórias de usuário (T2/T3), Regras de negócio (T13/P0.5), Glossário
+│   ├── testes/plano-aceitacao.md         # Plano de aceitação e casos críticos (P3.1)
+│   ├── UX/prototipo-telas.md             # Wireframes, User Flows e protótipo navegável (T17)
+│   ├── interfaces.md                     # Catálogo visual de telas (Entrega 3 / P3.2)
+│   └── planejamento-sprints.md           # Calendário, papéis e backlog completo
 ├── src/
-│   ├── backend/                  # Node.js + Express
-│   │   ├── src/
-│   │   │   ├── config/           # configuração (env, db, server)
-│   │   │   ├── controllers/      # camada HTTP
-│   │   │   ├── routes/           # definição de endpoints
-│   │   │   ├── services/         # regras de negócio
-│   │   │   ├── repositories/     # acesso a dados
-│   │   │   ├── middlewares/      # auth, validação, erros
-│   │   │   ├── models/           # modelos/entidades
-│   │   │   ├── validators/       # validação de entrada
-│   │   │   └── utils/            # funções auxiliares
-│   │   ├── tests/                # testes do backend
-│   │   └── .env.example
-│   ├── frontend/                 # React + Vite
-│   │   ├── public/
-│   │   └── src/
-│   │       ├── assets/           # imagens, ícones e fontes
-│   │       ├── components/       # componentes reutilizáveis (common/ e layout/)
-│   │       ├── features/         # módulos de domínio (auth, spaces, reservations, admin)
-│   │       ├── hooks/            # hooks personalizados
-│   │       ├── services/         # chamadas à API
-│   │       ├── context/          # estado global (Context API)
-│   │       ├── pages/            # páginas/rotas
-│   │       ├── routes/           # configuração de rotas
-│   │       ├── styles/           # estilos globais
-│   │       └── utils/            # funções auxiliares
-│   └── database/                 # modelo, migrações e scripts do banco
-│       ├── modelo/               # schema do banco (Prisma)
-│       ├── migracoes/            # migrações versionadas
-│       └── scripts/              # seeds e scripts auxiliares
-├── .editorconfig
-├── .gitignore
+│   ├── backend/                          # API REST Node.js + suíte de testes unitários e de integração
+│   ├── frontend/                         # SPA React + Vite + suíte Vitest
+│   └── database/                         # Modelo relacional, migração GiST/auditoria e script de teste SQL
 ├── README.md
 └── CONTRIBUTING.md
 ```
 
-## Como executar
+---
 
-### Estado atual
-
-- **Backend (T6.1/T6.2):** API HTTP em Node.js com repositório em memória e transação atômica anti-conflito.
-- **Frontend:** estrutura criada, ainda sem código ou `package.json`.
-- **Banco:** migração PostgreSQL em `src/database/migracoes/`; necessária apenas para validar a T6.1 no banco, não para o modo local em memória.
+## Como Executar Localmente (Setup Completo)
 
 ### Pré-requisitos
+- **Node.js >= 18** (recomendado Node 20 LTS)
+- **PostgreSQL 15+** *(opcional — necessário apenas para validar a migração SQL; o backend roda localmente em memória com dados seed prontos)*
 
-- Node.js >= 18 (testado com Node 26).
+### 1. Clonar o repositório
+```bash
+git clone https://github.com/Gruner19/UNISpace.git
+cd UNISpace
+```
 
-### Backend
-
+### 2. Iniciar o Backend (`http://localhost:3000`)
 ```bash
 cd src/backend
-npm test
-npm start
+cp .env.example .env      # Linux/macOS (no Windows: copy .env.example .env)
+npm run build             # Verificação de sintaxe
+npm test                  # Executa toda a suíte de testes do backend
+npm start                 # Inicia a API na porta 3000 (ou npm run dev com --watch)
 ```
+> O backend não requer dependências externas (`npm install` desnecessário).
 
-O código atual não usa dependências externas; `npm install` só é necessário se novas bibliotecas forem adicionadas.
-
-Opcionalmente, crie o `.env` a partir do exemplo:
-
+### 3. Iniciar o Frontend (`http://localhost:5173`)
+Em outro terminal:
 ```bash
-copy .env.example .env   # Windows
-cp .env.example .env     # Linux/macOS
+cd src/frontend
+cp .env.example .env      # Opcional: defina VITE_USE_REAL_AUTH=true para conectar ao backend real
+npm install
+npm test                  # Executa a suíte Vitest + Testing Library
+npm run dev               # Abre a interface em http://localhost:5173
 ```
 
-No estado atual, apenas `HOST` e `PORT` são usados; `DATABASE_URL`, JWT e CORS ficam reservados para as próximas sub-issues.
-
-### Verificar a API
-
+### 4. Build de Produção (Frontend)
 ```bash
-curl http://localhost:3000/health
+cd src/frontend
+npm run build             # Gera o bundle otimizado em src/frontend/dist/
+npm run preview           # Pré-visualiza o build de produção
 ```
 
-### Criar uma reserva de teste
-
-```bash
-curl -X POST http://localhost:3000/api/v1/reservas \
-  -H "Content-Type: application/json" \
-  -H "x-usuario-id: user-demo-1" \
-  -H "x-usuario-email: demo@aluno.ufop.edu.br" \
-  -d "{\"espacoId\":\"espaco-lab-01\",\"data\":\"2026-12-01\",\"horarioInicio\":\"14:00\",\"horarioFim\":\"16:00\",\"numeroParticipantes\":15,\"finalidade\":\"Estudo em grupo de ESII\"}"
-```
-
-Espaços do seed: `espaco-lab-01`, `espaco-sala-01`, `espaco-aud-01`, `espaco-quadra-01`.
-
-### Banco de dados (opcional, requer PostgreSQL 15+)
-
+### 5. Banco de Dados PostgreSQL (Opcional — Migração T6.1)
 ```bash
 psql "$DATABASE_URL" -f src/database/migracoes/001_t6_1_restricao_anti_sobreposicao_e_auditoria.sql
 psql "$DATABASE_URL" -f src/database/scripts/testar_concorrencia_e_sobreposicao.sql
 ```
 
-## Fluxo de trabalho
+---
 
-1. Cada tarefa do Kanban é feita em uma branch própria: `feature/<nome-da-tarefa>`.
-2. Nunca se faz commit direto em `main`.
-3. Ao terminar, abre-se um Pull Request e o revisor designado o revisa e aprova.
-4. Só depois da aprovação é feito o merge.
-5. Mensagens de commit curtas e claras, por exemplo: `docs: adiciona histórias de usuário de prioridade alta`.
+## Credenciais de Demonstração (Seed Local)
 
-## Descrição geral do sistema
+| Perfil | E-mail Institucional | Senha |
+|---|---|---|
+| **Estudante** | `demo@aluno.ufop.edu.br` | `SenhaSegura123!` |
+| **Administrador** | `admin@ufop.edu.br` | `AdminSeguro123!` |
 
-O sistema é uma **aplicação web cliente-servidor**: o frontend oferece a agenda e os painéis de gestão, o backend concentra as regras de negócio (validação anti-conflito, cotas e autenticação) e o banco de dados armazena usuários, espaços, reservas, bloqueios e auditoria. O ponto crítico é a **consistência da agenda**: validar e gravar a reserva de forma atômica, para que duas solicitações simultâneas do mesmo horário nunca sejam ambas confirmadas.
+Espaços pré-carregados no seed: `espaco-lab-01`, `espaco-sala-01`, `espaco-aud-01`, `espaco-quadra-01`.
 
 ---
 
-## Link para o quadro Kanban
+## Principais Endpoints da API (`/api/v1`)
 
-- [https://github.com/users/Gruner19/projects/3/views/1](https://github.com/users/Gruner19/projects/3/views/1)
+| Método | Rota | Descrição | Acesso |
+|:---:|---|---|---|
+| `GET` | `/health` | Verificação de saúde do servidor | Público |
+| `POST` | `/api/v1/auth/login` | Autenticação com e-mail institucional e emissão de JWT | Público |
+| `POST` | `/api/v1/auth/registrar` | Cadastro de novo usuário institucional | Público |
+| `GET` | `/api/v1/espacos` | Lista espaços cadastrados | Autenticado / Público |
+| `POST` / `PUT` / `DELETE` | `/api/v1/espacos/:id` | Criar, editar e desativar (soft-delete RN-12) espaços | Administrador |
+| `GET` | `/api/v1/espacos/disponibilidade` | Consulta agenda com filtros de data, tipo, capacidade e turno | Público / Autenticado |
+| `GET` / `POST` | `/api/v1/reservas` | Listar minhas reservas / Criar reserva atômica (`RN-01`..`RN-13`) | Autenticado |
+| `DELETE` / `PUT` | `/api/v1/reservas/:id` (`/cancelar`) | Cancelar reserva (`RN-05`, `RN-11`) e liberar horário | Titular ou Admin |
+| `GET` / `POST` | `/api/v1/reservas/pendentes` (`/:id/aprovar`, `/:id/rejeitar`) | Fila de aprovação de reservas especiais (`T9`) | Administrador |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/v1/bloqueios` | Gestão de bloqueios de manutenção com cancelamento em cascata (`RN-06`, `RN-07`) | Administrador |
+| `GET` | `/api/v1/cota/saldo` | Saldo da cota semanal de 6h e limite de 2 reservas ativas (`RN-03`) | Autenticado |
+| `GET` / `POST` | `/api/v1/prioridades/atual` (`/calcular`) | Consulta e cálculo da prioridade rotativa semanal (`RN-04`) | Público / Admin |
+| `GET` | `/api/v1/avisos/afectados` | Consulta avisos disparados por bloqueios ou decisões administrativas | Autenticado |
 
 ---
 
-## Integrantes del Grupo
+## Fluxo de Trabalho e Contribuição
+
+Consulte [`CONTRIBUTING.md`](CONTRIBUTING.md):
+1. Cada tarefa é desenvolvida em branch dedicada (`feature/<tarefa>`).
+2. Nenhum commit é feito diretamente em `main`.
+3. Todo Pull Request passa por CI (`.github/workflows/ci.yml`) e aprovação do revisor designado antes do merge.
+
+---
+
+## Quadro Kanban e Release
+
+- **Quadro Kanban:** <https://github.com/users/Gruner19/projects/3/views/1>
+- **Milestones:** <https://github.com/Gruner19/UNISpace/milestones>
+- **Release:** `v1.0`
+
+---
+
+## Integrantes do Grupo
 
 - César Eduardo Paredes Torres
 - Jordan Rivaldo Correa García
