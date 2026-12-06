@@ -7,11 +7,12 @@
  * Nota: o backend ainda não expõe GET/PUT /api/v1/usuarios/profile, por isso a
  * edição é mantida apenas em estado local (protótipo).
  */
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { getMinhasReservas } from '../services/reservationService';
 
 const cardStyle = {
   border: '1px solid var(--color-border)',
@@ -55,6 +56,50 @@ export function PerfilUsuarioAvanzado() {
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [erroSenha, setErroSenha] = useState('');
   const [salvo, setSalvo] = useState(false);
+  const [stats, setStats] = useState({ reservasRealizadas: 0, espacosFavoritos: 0, ultimaConexao: '—' });
+  const [carregandoStats, setCarregandoStats] = useState(true);
+
+  useEffect(() => {
+    const carregarEstatisticas = async () => {
+      try {
+        const reservas = await getMinhasReservas(true);
+        const reservasArray = Array.isArray(reservas) ? reservas : reservas.dados || [];
+        
+        // Reservas realizadas: count of CONFIRMED + CANCELLED (not including PENDING)
+        const realizadas = reservasArray.filter(r => 
+          ['CONFIRMED', 'CANCELLED', 'CANCELLED_BY_BLOCK'].includes(r.status) ||
+          ['CONFIRMADA', 'CANCELADA', 'CANCELADA_BLOQUEIO'].includes(r.status)
+        ).length;
+        
+        // Espacios favoritos: unique spaces reserved (CONFIRMED status)
+        const espacosUnicos = new Set(
+          reservasArray
+            .filter(r => r.status === 'CONFIRMADA' || r.status === 'CONFIRMED')
+            .map(r => r.espacoId)
+        ).size;
+        
+        // Última conexión: format user's criadoEm date or use today
+        const ultimaConexao = usuario?.criadoEm 
+          ? new Date(usuario.criadoEm).toLocaleDateString('pt-BR')
+          : new Date().toLocaleDateString('pt-BR');
+        
+        setStats({
+          reservasRealizadas: realizadas,
+          espacosFavoritos: espacosUnicos,
+          ultimaConexao
+        });
+      } catch (e) {
+        // Keep default values on error
+        console.error('Error loading stats:', e);
+      } finally {
+        setCarregandoStats(false);
+      }
+    };
+    
+    if (usuario) {
+      carregarEstatisticas();
+    }
+  }, [usuario]);
 
   if (!usuario) {
     return null;
@@ -216,9 +261,9 @@ export function PerfilUsuarioAvanzado() {
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-6)' }}>
           {[
-            { valor: '12', label: 'Reservas realizadas' },
-            { valor: '3', label: 'Espaços favoritos' },
-            { valor: '15/11/2026', label: 'Última conexão' },
+            { valor: carregandoStats ? '—' : stats.reservasRealizadas, label: 'Reservas realizadas' },
+            { valor: carregandoStats ? '—' : stats.espacosFavoritos, label: 'Espaços favoritos' },
+            { valor: carregandoStats ? '—' : stats.ultimaConexao, label: 'Última conexão' },
           ].map((item) => (
             <div key={item.label} style={{ ...cardStyle, padding: 'var(--space-6)' }}>
               <div style={{ fontSize: '2rem', fontWeight: 600 }}>{item.valor}</div>
