@@ -42,6 +42,21 @@ function lerCorpoJson(req) {
 }
 
 /**
+ * Envia uma resposta HTTP JSON padronizada.
+ * @param {object} res
+ * @param {number} statusCode
+ * @param {object} payload
+ */
+function enviarJson(res, statusCode, payload) {
+  const corpo = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(corpo)
+  });
+  res.end(corpo);
+}
+
+/**
  * Preenche req.usuario a partir dos cabeçalhos de desenvolvimento quando não há JWT.
  * Mantém o mesmo fluxo de fallback usado por criarReserva (x-usuario-id/email/perfil).
  * @param {object} req
@@ -243,6 +258,197 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
+    // P8.3: GET /api/v1/avisos/afectados (avisos disparados por transações)
+    if (req.method === 'GET' && urlObj.pathname === '/api/v1/avisos/afectados') {
+      (async () => {
+        identificarUsuarioOpcional(req);
+
+        if (!req.usuario || !req.usuario.id) {
+          res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(
+            JSON.stringify({
+              sucesso: false,
+              erro: { codigo: 'USUARIO_NAO_AUTENTICADO', mensagem: 'É necessário estar autenticado para consultar avisos.' }
+            })
+          );
+          return;
+        }
+
+        const avisos = repository.listarAvisos();
+        return enviarJson(res, 200, {
+          sucesso: true,
+          dados: avisos
+        });
+      })();
+      return;
+    }
+
+    // T8.1: Bloqueios manutenção
+    const bloqueioPath = urlObj.pathname.match(/^\/api\/v1\/bloqueios(\/([0-9a-fA-F\-]+))?$/);
+    if (bloqueioPath) {
+      const metodo = req.method;
+      const bloqueioId = bloqueioPath[2];
+
+      // GET /api/v1/bloqueios - listar todos os bloqueios ativos
+      if (metodo === 'GET' && !bloqueioId) {
+        (async () => {
+          identificarUsuarioOpcional(req);
+          const bloqueios = repository.listarBloqueios();
+          return enviarJson(res, 200, {
+            sucesso: true,
+            dados: bloqueios
+          });
+        })();
+        return;
+      }
+
+      // POST /api/v1/bloqueios - criar novo bloque (apenas admin)
+      if (metodo === 'POST' && !bloqueioId) {
+        (async () => {
+          identificarUsuarioOpcional(req);
+          popularUsuarioPorCabecalhosDev(req);
+
+          if (!req.usuario || req.usuario.perfil !== 'ADMINISTRADOR') {
+            res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'PERFIL_NAO_AUTORIZADO', mensagem: 'Apenas administradores podem criar blocos de manutenção.' }
+              })
+            );
+            return;
+          }
+
+          let corpo;
+          try {
+            corpo = await lerCorpoJson(req);
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'JSON_INVALIDO', mensagem: 'Corpo JSON malformado.' }
+              })
+            );
+            return;
+          }
+
+          const { espacoId, dataInicio, dataFim } = corpo;
+          if (!espacoId || !dataInicio || !dataFim) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'CAMPO_OBRIGATORIO', mensagem: 'Campos obrigatórios: espacoId, dataInicio, dataFim.' }
+              })
+            );
+            return;
+          }
+
+          const bloqueioCriado = repository.criarBloqueio({
+            espacoId,
+            dataInicio,
+            dataFim,
+            motivo: corpo.motivo || 'Bloqueio de manutenção'
+          });
+
+          return enviarJson(res, 201, {
+            sucesso: true,
+            dados: bloqueioCriado
+          });
+        })();
+        return;
+      }
+
+      // PUT /api/v1/bloqueios/:id - atualizar bloqueio (apenas admin)
+      if (metodo === 'PUT' && bloqueioId) {
+        (async () => {
+          identificarUsuarioOpcional(req);
+          popularUsuarioPorCabecalhosDev(req);
+
+          if (!req.usuario || req.usuario.perfil !== 'ADMINISTRADOR') {
+            res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'PERFIL_NAO_AUTORIZADO', mensagem: 'Apenas administradores podem atualizar blocos de manutenção.' }
+              })
+            );
+            return;
+          }
+
+          let corpo;
+          try {
+            corpo = await lerCorpoJson(req);
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'JSON_INVALIDO', mensagem: 'Corpo JSON malformado.' }
+              })
+            );
+            return;
+          }
+
+          const bloqueioAtualizado = repository.atualizarBloqueio(bloqueioId, corpo);
+          if (!bloqueioAtualizado) {
+            res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'BLOQUEIO_NAO_ENCONTRADO', mensagem: 'Bloqueio não encontrado.' }
+              })
+            );
+            return;
+          }
+
+          return enviarJson(res, 200, {
+            sucesso: true,
+            dados: bloqueioAtualizado
+          });
+        })();
+        return;
+      }
+
+      // DELETE /api/v1/bloqueios/:id - remover bloqueio (apenas admin)
+      if (metodo === 'DELETE' && bloqueioId) {
+        (async () => {
+          identificarUsuarioOpcional(req);
+          popularUsuarioPorCabecalhosDev(req);
+
+          if (!req.usuario || req.usuario.perfil !== 'ADMINISTRADOR') {
+            res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'PERFIL_NAO_AUTORIZADO', mensagem: 'Apenas administradores podem remover blocos de manutenção.' }
+              })
+            );
+            return;
+          }
+
+          const bloqueioRemovido = repository.removerBloqueio(bloqueioId);
+          if (!bloqueioRemovido) {
+            res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'BLOQUEIO_NAO_ENCONTRADO', mensagem: 'Bloqueio não encontrado.' }
+              })
+            );
+            return;
+          }
+
+          return enviarJson(res, 200, {
+            sucesso: true,
+            dados: { id: bloqueioId, mensagem: 'Bloqueio removido com sucesso' }
+          });
+        })();
+        return;
+      }
+    }
+
     // P2.2: POST /api/v1/prioridades/calcular (apenas administrador)
     if (req.method === 'POST' && urlObj.pathname === '/api/v1/prioridades/calcular') {
       (async () => {
@@ -326,26 +532,41 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
     // P1.2: POST /api/v1/espacos (criar espaço)
     if (req.method === 'POST' && urlObj.pathname === '/api/v1/espacos') {
       (async () => {
+        try {
+          req.body = await lerCorpoJson(req);
+        } catch {
+          return enviarJson(res, 400, {
+            sucesso: false,
+            erro: { codigo: 'JSON_INVALIDO', mensagem: 'Corpo JSON malformado.' }
+          });
+        }
         await espacoController.criarEspaco(req, res);
       })();
       return;
     }
 
     // P1.2: PUT /api/v1/espacos/:id (atualizar espaço)
-    if (req.method === 'PUT' && urlObj.pathname.startsWith('/api/v1/espacos/')) {
+    const mEspacoId = urlObj.pathname.match(/^\/api\/v1\/espacos\/([^/]+)$/);
+    if (req.method === 'PUT' && mEspacoId) {
       (async () => {
-        const id = urlObj.pathname.split('/')[3];
-        req.params = { id };
+        try {
+          req.body = await lerCorpoJson(req);
+        } catch {
+          return enviarJson(res, 400, {
+            sucesso: false,
+            erro: { codigo: 'JSON_INVALIDO', mensagem: 'Corpo JSON malformado.' }
+          });
+        }
+        req.params = { id: decodeURIComponent(mEspacoId[1]) };
         await espacoController.atualizarEspaco(req, res);
       })();
       return;
     }
 
     // P1.2: DELETE /api/v1/espacos/:id (desativar espaço - soft delete)
-    if (req.method === 'DELETE' && urlObj.pathname.startsWith('/api/v1/espacos/')) {
+    if (req.method === 'DELETE' && mEspacoId) {
       (async () => {
-        const id = urlObj.pathname.split('/')[3];
-        req.params = { id };
+        req.params = { id: decodeURIComponent(mEspacoId[1]) };
         await espacoController.desativarEspaco(req, res);
       })();
       return;
@@ -376,7 +597,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
         }
 
         const usuarioId = req.usuario.id;
-        const reservasDoUsuario = reservaRepository.listarReservasConfirmadasPorUsuario(usuarioId);
+        const reservasDoUsuario = repository.listarReservasConfirmadasPorUsuario(usuarioId);
 
         const minutosUsadosNaSemana = reservasDoUsuario.reduce(
           (acc, r) => acc + (r.duracaoMinutos || 0),
@@ -387,7 +608,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
         const maxReservasAtivas = REGRAS_NEGOCIO.MAX_RESERVAS_ATIVAS_FUTURAS;
         const reservasAtivasCount = reservasDoUsuario.length;
 
-        return this._enviarJson(res, 200, {
+        return enviarJson(res, 200, {
           sucesso: true,
           dados: {
             cotaMaximaHoras,

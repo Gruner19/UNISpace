@@ -128,3 +128,117 @@ test('T6.3 Integração — Cada espaço tem apenas os campos id, nome, tipo, ca
     server.close();
   }
 });
+
+test('P1.2 Integração — CRUD de espaços (POST, PUT, DELETE soft-delete) funciona corretamente', async () => {
+  const { server, espacoRepository } = criarServidorReserva(criarSeedEspacos());
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // POST /api/v1/espacos
+    const resCriar = await fetch(`${baseUrl}/api/v1/espacos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome: 'Sala Inovação', tipo: 'SALA_ESTUDO', capacidade: 18 })
+    });
+    assert.equal(resCriar.status, 201);
+    const jsonCriar = await resCriar.json();
+    assert.equal(jsonCriar.sucesso, true);
+    assert.equal(jsonCriar.dados.nome, 'Sala Inovação');
+    const novoId = jsonCriar.dados.id;
+
+    // PUT /api/v1/espacos/:id
+    const resAtualizar = await fetch(`${baseUrl}/api/v1/espacos/${novoId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome: 'Sala Inovação II', tipo: 'SALA_ESTUDO', capacidade: 25 })
+    });
+    assert.equal(resAtualizar.status, 200);
+    const jsonAtualizar = await resAtualizar.json();
+    assert.equal(jsonAtualizar.dados.nome, 'Sala Inovação II');
+    assert.equal(jsonAtualizar.dados.capacidade, 25);
+    assert.equal(jsonAtualizar.dados.ativo, true);
+
+    // DELETE /api/v1/espacos/:id (soft delete RN-12)
+    const resDesativar = await fetch(`${baseUrl}/api/v1/espacos/${novoId}`, {
+      method: 'DELETE'
+    });
+    assert.equal(resDesativar.status, 200);
+    const espacoNoRepo = espacoRepository.buscarEspacoPorId(novoId);
+    assert.equal(espacoNoRepo.ativo, false);
+  } finally {
+    server.close();
+  }
+});
+
+test('P2.1 / T8.1 / P8.3 Integração — Rotas /cota/saldo, /bloqueios e /avisos/afectados respondem sem erros', async () => {
+  const { server } = criarServidorReserva(criarSeedEspacos());
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const { gerarToken } = require('../src/utils/jwtUtil');
+  const tokenAdmin = gerarToken({
+    id: 'user-admin-1',
+    email: 'admin@ufop.edu.br',
+    perfil: 'ADMINISTRADOR'
+  });
+
+  try {
+    // GET /api/v1/cota/saldo
+    const resCota = await fetch(`${baseUrl}/api/v1/cota/saldo`, {
+      headers: { Authorization: `Bearer ${tokenAdmin}` }
+    });
+    assert.equal(resCota.status, 200);
+    const jsonCota = await resCota.json();
+    assert.equal(jsonCota.sucesso, true);
+    assert.equal(jsonCota.dados.cotaMaximaHoras, 6);
+
+    // GET /api/v1/avisos/afectados
+    const resAvisos = await fetch(`${baseUrl}/api/v1/avisos/afectados`, {
+      headers: { Authorization: `Bearer ${tokenAdmin}` }
+    });
+    assert.equal(resAvisos.status, 200);
+    const jsonAvisos = await resAvisos.json();
+    assert.equal(jsonAvisos.sucesso, true);
+    assert.ok(Array.isArray(jsonAvisos.dados));
+
+    // POST, GET, PUT, DELETE /api/v1/bloqueios
+    const resBloqCriar = await fetch(`${baseUrl}/api/v1/bloqueios`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenAdmin}`
+      },
+      body: JSON.stringify({
+        espacoId: 'espaco-lab-01',
+        dataInicio: '2026-12-20',
+        dataFim: '2026-12-21',
+        motivo: 'Manutenção elétrica'
+      })
+    });
+    assert.equal(resBloqCriar.status, 201);
+    const jsonBloqCriar = await resBloqCriar.json();
+    const bloqueioId = jsonBloqCriar.dados.id;
+
+    const resBloqPut = await fetch(`${baseUrl}/api/v1/bloqueios/${bloqueioId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenAdmin}`
+      },
+      body: JSON.stringify({ motivo: 'Manutenção prorrogada' })
+    });
+    assert.equal(resBloqPut.status, 200);
+    const jsonBloqPut = await resBloqPut.json();
+    assert.equal(jsonBloqPut.dados.motivo, 'Manutenção prorrogada');
+
+    const resBloqDel = await fetch(`${baseUrl}/api/v1/bloqueios/${bloqueioId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenAdmin}` }
+    });
+    assert.equal(resBloqDel.status, 200);
+  } finally {
+    server.close();
+  }
+});

@@ -240,6 +240,15 @@ class ReservaRepository {
   }
 
   /**
+   * Lista as notificações registradas na fila (para API de avisos a afetados).
+   * Retém todas as notificações disparadas por transações atômicas (fire-and-forget).
+   * @returns {Array<object>}
+   */
+  listarAvisos() {
+    return Array.from(this.notificacoes).map((n) => ({ ...n }));
+  }
+
+  /**
    * Atualiza o status e campos relacionados de uma reserva existente.
    * Destinado a ser chamado dentro de `executarEmTransacaoAtomica`; use
    * `tx.atualizarStatusReserva` para consistência com o snapshot/rollback.
@@ -253,6 +262,61 @@ class ReservaRepository {
     const atualizada = { ...reserva, ...alteracoes };
     this.reservas.set(id, atualizada);
     return { ...atualizada };
+  }
+
+  /** 
+   * Lista todos os bloqueios ativos do sistema. 
+   * @returns {Array<object>}
+   */
+  listarBloqueios() {
+    return this.bloqueios.filter((b) => b.status === 'ATIVO');
+  }
+
+  /** 
+   * Cria um novo bloqueio de manutenção.
+   * @param {object} dados - { espacoId, dataInicio, dataFim, motivo }
+   * @returns {object} O bloqueio criado
+   */
+  criarBloqueio(dados) {
+    const id = dados.id || crypto.randomUUID();
+    const bloqueio = {
+      id,
+      espacoId: dados.espacoId,
+      dataInicio: dados.dataInicio,
+      dataFim: dados.dataFim,
+      motivo: dados.motivo || 'Bloqueio de manutenção',
+      status: 'ATIVO',
+      criadoEm: new Date().toISOString()
+    };
+    this.bloqueios.push(bloqueio);
+    return bloqueio;
+  }
+
+  /** 
+   * Atualiza um bloqueio existente.
+   * @param {string} id
+   * @param {object} dados - campos a atualizar (dataFim, motivo)
+   * @returns {object|null} O bloqueio actualizado ou null si no encontrado
+   */
+  atualizarBloqueio(id, dados) {
+    const bloqueio = this.bloqueios.find((b) => b.id === id);
+    if (!bloqueio) return null;
+    bloqueio.dataFim = dados.dataFim || bloqueio.dataFim;
+    bloqueio.motivo = dados.motivo || bloqueio.motivo;
+    return bloqueio;
+  }
+
+  /** 
+   * Remove (desactiva) um bloqueio existente.
+   * @param {string} id
+   * @returns {object|null} O bloqueio removido ou null si no encontrado
+   */
+  removerBloqueio(id) {
+    const indice = this.bloqueios.findIndex((b) => b.id === id);
+    if (indice === -1) return null;
+    const bloqueioRemovido = this.bloqueios[indice];
+    bloqueioRemovido.status = 'CANCELADO';
+    return bloqueioRemovido;
   }
 }
 

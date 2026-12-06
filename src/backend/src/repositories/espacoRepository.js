@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('node:crypto');
+
 /**
  * Repositório de Espaços do UNISpace.
  * Gerencia o catálogo de espaços físicos (aulas, laboratórios, auditórios, quadras)
@@ -72,7 +74,10 @@ class EspacoRepository {
   atualizarEspaco(id, dados) {
     const espaco = this.espacos.get(id);
     if (!espaco) return null;
-    const atualizado = { ...espaco, ...dados };
+    const dadosFiltrados = Object.fromEntries(
+      Object.entries(dados || {}).filter(([, valor]) => valor !== undefined)
+    );
+    const atualizado = { ...espaco, ...dadosFiltrados };
     this.espacos.set(id, atualizado);
     return atualizado;
   }

@@ -1,6 +1,7 @@
 'use strict';
 
 const { EspacoService } = require('../services/espacoService');
+const { identificarUsuarioOpcional } = require('../middlewares/authMiddleware');
 
 class EspacoController {
   constructor(espacoService) {
@@ -43,7 +44,7 @@ class EspacoController {
       // Identificar usuário (mesmo padrão de outras rotas)
       identificarUsuarioOpcional(req);
 
-      const { nome, tipo, capacidade } = req.body;
+      const { nome, tipo, capacidade } = req.body || {};
       if (!nome || !tipo || capacidade === undefined) {
         return this._enviarJson(res, 400, {
           sucesso: false,
@@ -88,7 +89,7 @@ class EspacoController {
       identificarUsuarioOpcional(req);
       const id = req.params.id;
 
-      const { nome, tipo, capacidade, ativo } = req.body;
+      const { nome, tipo, capacidade, ativo } = req.body || {};
       if (!nome || !tipo || capacidade === undefined) {
         return this._enviarJson(res, 400, {
           sucesso: false,
@@ -103,7 +104,7 @@ class EspacoController {
         nome,
         tipo,
         capacidade,
-        ativo: atativo !== undefined ? ativo : undefined
+        ...(ativo !== undefined ? { ativo } : {})
       };
 
       const espacoAtualizado = this.espacoService.atualizarEspaco(id, dados);
