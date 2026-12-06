@@ -11,7 +11,7 @@ const API_BASE = '/api/v1';
  * Obtém as reservas ativas do usuário autenticado.
  * @returns {Promise<Array>} Lista de reservas ativas
  */
-export async function getMinhasReservas() {
+export async function getMinhasReservas(historico = false) {
   const token = localStorage.getItem('unispace_token');
 
   if (!token) {
@@ -20,7 +20,10 @@ export async function getMinhasReservas() {
 
   // Modo backend real
   if (import.meta.env.VITE_USE_REAL_AUTH === 'true') {
-    const resposta = await fetch(`${API_BASE}/reservas`, {
+    const url = historico
+      ? `${API_BASE}/reservas?historico=true`
+      : `${API_BASE}/reservas`;
+    const resposta = await fetch(url, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -33,7 +36,7 @@ export async function getMinhasReservas() {
     }
 
     const dados = await resposta.json();
-    // Backend: { sucesso, dados: [...] } (GET /api/v1/reservas, T7.2)
+    // Backend: { sucesso, dados: [...] } (GET /api/v1/reservas, T7.2/T7.3)
     const lista = dados.dados || dados.reservas || [];
     return lista.map((r) => ({
       ...r,

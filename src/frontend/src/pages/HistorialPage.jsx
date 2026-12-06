@@ -56,7 +56,7 @@ export function HistorialPage() {
     let ativo = true;
     (async () => {
       try {
-        const lista = await getMinhasReservas();
+        const lista = await getMinhasReservas(true); // T7.3: modo histórico
         if (ativo) setReservas(lista);
       } catch {
         if (ativo) setReservas([]);
