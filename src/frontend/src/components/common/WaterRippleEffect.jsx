@@ -118,9 +118,9 @@ export function WaterRippleEffect() {
       if (cursorDepthIntensity > 0.01 && mouseX > 0 && mouseY > 0) {
         // 1. Sombra central de profundidad (depresión de la superficie líquida)
         const depthGrad = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, 90);
-        depthGrad.addColorStop(0, `rgba(5, 8, 15, ${0.45 * cursorDepthIntensity})`);
-        depthGrad.addColorStop(0.4, `rgba(10, 16, 30, ${0.25 * cursorDepthIntensity})`);
-        depthGrad.addColorStop(0.7, `rgba(37, 99, 235, ${0.12 * cursorDepthIntensity})`);
+        depthGrad.addColorStop(0, `rgba(17, 24, 39, ${0.55 * cursorDepthIntensity})`);
+        depthGrad.addColorStop(0.4, `rgba(31, 41, 55, ${0.35 * cursorDepthIntensity})`);
+        depthGrad.addColorStop(0.7, `rgba(75, 85, 99, ${0.18 * cursorDepthIntensity})`);
         depthGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
         ctx.fillStyle = depthGrad;
@@ -130,10 +130,10 @@ export function WaterRippleEffect() {
 
         // 2. Halo refractivo de agua (borde de la cavidad tocada)
         const rimGrad = ctx.createRadialGradient(mouseX, mouseY, 25, mouseX, mouseY, 65);
-        rimGrad.addColorStop(0, 'rgba(139, 92, 246, 0)');
-        rimGrad.addColorStop(0.6, `rgba(139, 92, 246, ${0.25 * cursorDepthIntensity})`);
-        rimGrad.addColorStop(0.85, `rgba(96, 165, 250, ${0.35 * cursorDepthIntensity})`);
-        rimGrad.addColorStop(1, 'rgba(96, 165, 250, 0)');
+        rimGrad.addColorStop(0, 'rgba(75, 85, 99, 0)');
+        rimGrad.addColorStop(0.6, `rgba(75, 85, 99, ${0.28 * cursorDepthIntensity})`);
+        rimGrad.addColorStop(0.85, `rgba(156, 163, 175, ${0.32 * cursorDepthIntensity})`);
+        rimGrad.addColorStop(1, 'rgba(156, 163, 175, 0)');
 
         ctx.fillStyle = rimGrad;
         ctx.beginPath();
@@ -158,8 +158,8 @@ export function WaterRippleEffect() {
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
         ctx.lineWidth = r.thickness + (1 - r.radius / r.maxRadius);
-        ctx.strokeStyle = `rgba(147, 197, 253, ${r.opacity * 0.75})`;
-        ctx.shadowColor = 'rgba(99, 102, 241, 0.4)';
+        ctx.strokeStyle = `rgba(156, 163, 175, ${r.opacity * 0.65})`;
+        ctx.shadowColor = 'rgba(75, 85, 99, 0.45)';
         ctx.shadowBlur = 6;
         ctx.stroke();
 
@@ -168,7 +168,7 @@ export function WaterRippleEffect() {
           ctx.beginPath();
           ctx.arc(r.x, r.y, r.radius - 3, 0, Math.PI * 2);
           ctx.lineWidth = 1;
-          ctx.strokeStyle = `rgba(167, 139, 250, ${r.opacity * 0.45})`;
+          ctx.strokeStyle = `rgba(107, 114, 128, ${r.opacity * 0.45})`;
           ctx.stroke();
         }
         ctx.restore();

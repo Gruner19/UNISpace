@@ -11,44 +11,55 @@
 }
 
 :root {
-  /* Paleta Moderna: Azul Escuro, Azul Elétrico, Violeta & Acentos */
-  --color-primary: #3b82f6;           /* Azul elétrico */
-  --color-primary-hover: #2563eb;
-  --color-primary-dark: #1d4ed8;
-  --color-primary-light: #eff6ff;
+  color-scheme: dark;
 
-  --color-accent-violet: #8b5cf6;     /* Violeta vibrante */
-  --color-accent-purple: #6366f1;     /* Índigo */
-  
-  /* Gradiente Primário Dinâmico */
-  --gradient-brand: linear-gradient(135deg, #2563eb 0%, #6366f1 50%, #8b5cf6 100%);
-  --gradient-brand-hover: linear-gradient(135deg, #1d4ed8 0%, #4f46e5 50%, #7c3aed 100%);
-  --gradient-glow: radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.15) 0%, transparent 70%);
+  /* Paleta Base Solicitada */
+  --color-1: #4B5563;
+  --color-2: #374151;
+  --color-3: #2A3342;
+  --color-4: #1F2937;
+  --color-5: #111827;
+
+  /* Acentos e Ações sobre a Paleta */
+  --color-primary: var(--color-1);
+  --color-primary-hover: #6B7280;
+  --color-primary-dark: #E5E7EB;
+  --color-primary-light: var(--color-3);
+
+  --color-accent-violet: #6B7280;
+  --color-accent-purple: var(--color-1);
+
+  /* Gradiente Primário */
+  --gradient-brand: linear-gradient(135deg, var(--color-1) 0%, var(--color-2) 100%);
+  --gradient-brand-hover: linear-gradient(135deg, #6B7280 0%, var(--color-1) 100%);
+  --gradient-glow: radial-gradient(circle at 50% 50%, rgba(75, 85, 99, 0.2) 0%, transparent 70%);
 
   /* Superfícies & Neutros */
-  --color-bg: #0b0f19;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-border: #e2e8f0;
-  --color-border-subtle: #f1f5f9;
-  --color-border-focus: #3b82f6;
+  --color-bg: var(--color-5);
+  --color-surface: var(--color-4);
+  --color-surface-subtle: var(--color-3);
+  --color-border: var(--color-2);
+  --color-border-subtle: var(--color-3);
+  --color-border-focus: var(--color-1);
 
   /* Texto */
-  --color-text-primary: #0f172a;       /* Slate 900 */
-  --color-text-secondary: #475569;     /* Slate 600 */
-  --color-text-muted: #64748b;         /* Slate 500 */
-  --color-text-light: #94a3b8;         /* Slate 400 */
-  --color-text-white: #ffffff;
+  --color-text-primary: #F9FAFB;
+  --color-text-secondary: #D1D5DB;
+  --color-text-muted: #9CA3AF;
+  --color-text-light: #6B7280;
+  --color-text-white: #FFFFFF;
 
   /* Feedback */
-  --color-error: #ef4444;
-  --color-error-hover: #dc2626;
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  --color-success: #10b981;
-  --color-success-bg: #ecfdf5;
-  --color-warning: #f59e0b;
-  --color-warning-bg: #fffbeb;
+  --color-error: #EF4444;
+  --color-error-hover: #DC2626;
+  --color-error-bg: rgba(239, 68, 68, 0.14);
+  --color-error-border: rgba(239, 68, 68, 0.4);
+  --color-danger: #EF4444;
+  --color-danger-bg: rgba(239, 68, 68, 0.14);
+  --color-success: #34D399;
+  --color-success-bg: rgba(16, 185, 129, 0.14);
+  --color-warning: #FBBF24;
+  --color-warning-bg: rgba(245, 158, 11, 0.14);
 
   /* Tipografia */
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -82,12 +93,12 @@
   --radius-full: 9999px;
 
   /* Sombras de Alta Precisão */
-  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
-  --shadow-xl: 0 20px 40px -15px rgba(15, 23, 42, 0.12), 0 0 15px -3px rgba(99, 102, 241, 0.05);
-  --shadow-card: 0 25px 50px -12px rgba(15, 23, 42, 0.35), 0 0 1px 1px rgba(255, 255, 255, 0.15) inset;
-  --shadow-focus: 0 0 0 4px rgba(99, 102, 241, 0.18);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.25), 0 1px 2px 0 rgba(0, 0, 0, 0.18);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.35), 0 8px 10px -6px rgba(0, 0, 0, 0.25);
+  --shadow-xl: 0 20px 40px -15px rgba(0, 0, 0, 0.45), 0 0 15px -3px rgba(75, 85, 99, 0.15);
+  --shadow-card: 0 25px 50px -12px rgba(0, 0, 0, 0.55), 0 0 1px 1px rgba(75, 85, 99, 0.35) inset;
+  --shadow-focus: 0 0 0 3px rgba(75, 85, 99, 0.45);
 
   /* Transições Suaves */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -117,13 +128,13 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-text-secondary);
   text-decoration: none;
   transition: color var(--transition-fast);
 }
 
 a:hover {
-  color: var(--color-primary-dark);
+  color: var(--color-text-primary);
 }
 
 button {

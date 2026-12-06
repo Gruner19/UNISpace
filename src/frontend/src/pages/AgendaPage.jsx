@@ -19,8 +19,9 @@ const estilos = {
     backgroundColor: 'var(--color-bg)',
   },
   header: {
-    backgroundColor: 'var(--color-primary)',
-    color: '#fff',
+    backgroundColor: 'var(--color-4)',
+    borderBottom: '1px solid var(--color-2)',
+    color: 'var(--color-text-primary)',
     padding: '1rem 1.5rem',
     display: 'flex',
     alignItems: 'center',
@@ -42,10 +43,10 @@ const estilos = {
   },
   logoutBtn: {
     padding: '0.375rem 0.875rem',
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    border: '1px solid rgba(255,255,255,0.3)',
+    backgroundColor: 'var(--color-3)',
+    border: '1px solid var(--color-1)',
     borderRadius: '0.375rem',
-    color: '#fff',
+    color: 'var(--color-text-primary)',
     fontSize: '0.875rem',
     fontWeight: 600,
     cursor: 'pointer',
@@ -92,7 +93,7 @@ const estilos = {
     borderRadius: '0.375rem',
     border: '1px solid var(--color-border)',
     fontSize: '0.875rem',
-    backgroundColor: 'var(--color-bg)',
+    backgroundColor: 'var(--color-surface-subtle)',
     color: 'var(--color-text-primary)',
   },
   button: {
@@ -151,8 +152,9 @@ const estilos = {
     padding: '0.25rem 0.5rem',
     borderRadius: '0.25rem',
     fontSize: '0.75rem',
-    backgroundColor: 'var(--color-surface)',
+    backgroundColor: 'var(--color-surface-subtle)',
     border: '1px solid var(--color-border)',
+    color: 'var(--color-text-primary)',
   },
 };
 

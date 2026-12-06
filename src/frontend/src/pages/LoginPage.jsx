@@ -48,10 +48,10 @@ export function LoginPage() {
           <LoginForm />
 
           <div style={{ marginTop: '1rem', textAlign: 'center' }}>
-            <span style={{ color: 'var(--color-text-secondary, #666)' }}>
+            <span style={{ color: 'var(--color-text-muted)' }}>
               Ainda não tem conta?{' '}
             </span>
-            <Link to="/registrar" style={{ color: 'var(--color-primary, #0056b3)', fontWeight: 600 }}>
+            <Link to="/registrar" style={{ color: 'var(--color-text-primary)', fontWeight: 600, textDecoration: 'underline' }}>
               Cadastre-se
             </Link>
           </div>

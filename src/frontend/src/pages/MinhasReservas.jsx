@@ -21,8 +21,9 @@ const styles = {
     backgroundColor: 'var(--color-bg)',
   },
   header: {
-    backgroundColor: 'var(--color-primary)',
-    color: '#fff',
+    backgroundColor: 'var(--color-4)',
+    borderBottom: '1px solid var(--color-2)',
+    color: 'var(--color-text-primary)',
     padding: '1rem 1.5rem',
     display: 'flex',
     alignItems: 'center',
@@ -144,9 +145,9 @@ const styles = {
     border: '1px solid #ef4444',
   },
   buttonSecondary: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    color: '#fff',
-    border: '1px solid rgba(255, 255, 255, 0.3)',
+    backgroundColor: 'var(--color-3)',
+    color: 'var(--color-text-primary)',
+    border: '1px solid var(--color-1)',
   },
 };
 /**

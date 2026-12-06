@@ -24,10 +24,10 @@ export function RegisterPage() {
           <RegisterForm />
 
           <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
-            <span style={{ color: 'var(--color-text-secondary, #666)' }}>
+            <span style={{ color: 'var(--color-text-muted)' }}>
               Já tem uma conta?{' '}
             </span>
-            <Link to="/login" style={{ color: 'var(--color-primary, #0056b3)', fontWeight: 600 }}>
+            <Link to="/login" style={{ color: 'var(--color-text-primary)', fontWeight: 600, textDecoration: 'underline' }}>
               Faça login
             </Link>
           </div>
