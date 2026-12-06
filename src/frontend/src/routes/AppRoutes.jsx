@@ -2,7 +2,7 @@
  * AppRoutes.jsx — Configuração de rotas do UNISpace (P1.3)
  *
  * Define as rotas públicas e protegidas da aplicação.
- * Usa MainLayout como layout compartilhado em rotas autenticadas (via Outlet).
+ * Usa AppShell como layout compartilhado em rotas autenticadas (via Outlet).
  */
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 
@@ -16,18 +16,18 @@ import { AdminAprovacoesPage } from '../pages/AdminAprovacoesPage';
 import { PerfilUsuarioAvanzado } from '../pages/PerfilUsuarioAvanzado';
 import { ConfiguracaoNotificacoes } from '../pages/ConfiguracaoNotificacoes';
 import { HelpGuiaSistema } from '../pages/HelpGuiaSistema';
-import { MainLayout } from '../components/layout/MainLayout';
+import { AppShell } from '../components/layout/AppShell';
 
 /**
- * Layout protegido: exige autenticação e renderiza o MainLayout.
+ * Layout protegido: exige autenticação e renderiza o AppShell.
  * O conteúdo da rota é injetado via <Outlet />.
  */
 function LayoutProtegido() {
   return (
     <RutaProtegida>
-      <MainLayout>
+      <AppShell>
         <Outlet />
-      </MainLayout>
+      </AppShell>
     </RutaProtegida>
   );
 }
