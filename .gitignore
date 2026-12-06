@@ -40,3 +40,20 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Archivos temporales / locales
+*.log
+gcm-diagnose.log
+opencode.json
+CLAUDE.md
+FINAL_SUMMARY.md
+FUNCIONALIDADES.md
+INTEGRATION_SUMMARY.md
+UNISpace*.html
+UNISpace*.htm
+UNISpace*.png
+UNISpace*.jpg
+
+# Descripciones de PR temporales
+.github/pr-*.md
+.github/pr-body.md
