@@ -1,0 +1,247 @@
+{
+  "meta": {
+    "projeto": "UNISpace",
+    "universidade": "Universidade Federal de Ouro Preto (UFOP)",
+    "gerado_em": "2026-12-06",
+    "descricao": "Seed inicial de espaços compartilhados da UFOP. Contém apenas dados confirmados em fontes públicas; campos null devem ser preenchidos pelo grupo.",
+    "legenda_verificacao": {
+      "confirmado": "Dado encontrado em fonte oficial ou jornalística recente",
+      "desatualizado_verificar": "Fonte antiga; confirmar se o espaço ainda existe/funciona",
+      "pendente": "Sem dado público; levantar junto ao responsável"
+    }
+  },
+  "campi": [
+    {
+      "id": "ufop-ouro-preto-centro",
+      "nome": "Área do Centro de Artes e Convenções (Pilar)",
+      "cidade": "Ouro Preto",
+      "uf": "MG",
+      "pais": "Brasil",
+      "endereco": "Rua Diogo de Vasconcelos, 328, Pilar, Ouro Preto - MG, 35400-000",
+      "edificios": [
+        {
+          "id": "ufop-cac",
+          "nome": "Centro de Artes e Convenções (CAC) - Parque Metalúrgico Augusto Barbosa",
+          "tipo_edificio": "centro_de_eventos",
+          "responsavel": "Coordenadoria do Centro de Artes e Convenções",
+          "contato": {
+            "email": "centrodeconvencoes@ufop.edu.br",
+            "telefone": "(31) 3559-1994",
+            "site": "centrodeconvencoes.ufop.br",
+            "horario_atendimento": "8h às 16h"
+          },
+          "acessibilidade": true,
+          "estacionamento": "Amplo estacionamento na Praça da Universidade",
+          "regime_uso": {
+            "externo": "Permissão onerosa de uso, a título precário, por chamada pública/edital (ex.: Carnaval 2026)",
+            "interno_academico": null
+          },
+          "fontes": [
+            "https://www.itatiaia.com.br/ouropreto/ufop-abre-chamada-publica-para-uso-de-espacos-do-centro-de-artes-e-convencoes-no-carnaval-2026/",
+            "https://www.sbpmat.org.br/9encontro/centro-de-convencoes/index.php?lang=eng",
+            "https://contratos.comprasnet.gov.br/gescon/consulta/download-arquivo-contrato/931273"
+          ],
+          "espacos": [
+            {
+              "id": "ufop-cac-teatro-ouro-preto",
+              "nome": "Teatro Ouro Preto",
+              "tipo": "teatro",
+              "capacidade": null,
+              "area_m2": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "pendente",
+              "observacoes": "Usado em eventos culturais e do Festur; capacidade não encontrada em fonte confiável."
+            },
+            {
+              "id": "ufop-cac-salao-mariana",
+              "nome": "Salão Mariana",
+              "tipo": "salao_de_eventos",
+              "capacidade": null,
+              "area_m2": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "valor_referencia_externo_brl": 59254.56,
+              "valor_referencia_contexto": "Edital Carnaval 2026 (uso de 12 a 18/02/2026); não é tarifa geral",
+              "verificacao": "confirmado"
+            },
+            {
+              "id": "ufop-cac-salao-diamantina",
+              "nome": "Salão Diamantina",
+              "tipo": "salao_de_eventos",
+              "capacidade": null,
+              "area_m2": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "valor_referencia_externo_brl": 89375.52,
+              "valor_referencia_contexto": "Edital Carnaval 2026; no edital o item engloba também Foyer e Saguão Congonhas (acessos)",
+              "verificacao": "confirmado"
+            },
+            {
+              "id": "ufop-cac-foyer",
+              "nome": "Foyer",
+              "tipo": "area_de_convivencia",
+              "capacidade": null,
+              "area_m2": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "confirmado",
+              "observacoes": "Também usado em eventos (apresentações culturais no foyer)."
+            },
+            {
+              "id": "ufop-cac-saguao-congonhas",
+              "nome": "Saguão Congonhas",
+              "tipo": "area_de_convivencia",
+              "capacidade": null,
+              "area_m2": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "confirmado"
+            },
+            {
+              "id": "ufop-cac-espaco-gourmet",
+              "nome": "Espaço Gourmet",
+              "tipo": "area_de_alimentacao_eventos",
+              "capacidade": null,
+              "area_m2": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "pendente",
+              "observacoes": "Mencionado na programação do Festur 2024."
+            },
+            {
+              "id": "ufop-cac-praca-ufop",
+              "nome": "Praça da UFOP",
+              "tipo": "area_externa",
+              "capacidade": null,
+              "area_m2": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "valor_referencia_externo_brl": 125342.84,
+              "valor_referencia_contexto": "Edital Carnaval 2026 (uso de 02 a 25/02/2026); não é tarifa geral",
+              "verificacao": "confirmado"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ufop-morro-do-cruzeiro",
+      "nome": "Campus Universitário Morro do Cruzeiro",
+      "cidade": "Ouro Preto",
+      "uf": "MG",
+      "pais": "Brasil",
+      "endereco": "Campus Universitário Morro do Cruzeiro, Bauxita, Ouro Preto - MG, 35402-163",
+      "edificios": [
+        {
+          "id": "ufop-mc-centro-de-convergencia",
+          "nome": "Centro de Convergência",
+          "tipo_edificio": "administrativo",
+          "responsavel": null,
+          "contato": null,
+          "acessibilidade": null,
+          "regime_uso": null,
+          "fontes": [
+            "https://www.itatiaia.com.br/ouropreto/ministro-da-educacao-participa-de-agenda-na-ufop/",
+            "https://www.isrctn.com/pdf/86106594"
+          ],
+          "espacos": [],
+          "observacoes": "Prédio administrativo (abriga o bloco da PROPPI). Obras de revitalização autorizadas; verificar se há salas de reunião/auditório reserváveis."
+        },
+        {
+          "id": "ufop-mc-nupeb",
+          "nome": "Núcleo de Pesquisa em Ciência Biológica (NUPEB)",
+          "tipo_edificio": "laboratorios",
+          "responsavel": null,
+          "contato": null,
+          "acessibilidade": null,
+          "regime_uso": null,
+          "fontes": [
+            "https://contratos.comprasnet.gov.br/gescon/consulta/download-arquivo-contrato/308524"
+          ],
+          "espacos": [],
+          "observacoes": "Abriga 6 Laboratórios Multiusuários (LMUs) e 4 laboratórios de pesquisadores associados; nomes e regras de agendamento pendentes."
+        },
+        {
+          "id": "ufop-mc-cedufop",
+          "nome": "Centro Desportivo da UFOP (CEDUFOP)",
+          "tipo_edificio": "centro_esportivo",
+          "responsavel": null,
+          "contato": null,
+          "acessibilidade": null,
+          "regime_uso": null,
+          "fontes": [
+            "https://sedici.unlp.edu.ar/bitstream/handle/10915/34352/Documento_completo.pdf?sequence=1"
+          ],
+          "observacoes": "Fonte de 2011: confirmar quais instalações seguem em uso e seu estado atual.",
+          "espacos": [
+            {
+              "id": "ufop-cedufop-piscina",
+              "nome": "Piscina",
+              "tipo": "piscina",
+              "capacidade": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "desatualizado_verificar"
+            },
+            {
+              "id": "ufop-cedufop-quadra-futsal",
+              "nome": "Quadra de futsal",
+              "tipo": "quadra_esportiva",
+              "capacidade": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "desatualizado_verificar"
+            },
+            {
+              "id": "ufop-cedufop-quadras-tenis",
+              "nome": "Quadras de tênis",
+              "tipo": "quadra_esportiva",
+              "capacidade": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "desatualizado_verificar",
+              "observacoes": "Quantidade de quadras não informada."
+            },
+            {
+              "id": "ufop-cedufop-sala-danca",
+              "nome": "Sala de dança",
+              "tipo": "sala_pratica_corporal",
+              "capacidade": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "desatualizado_verificar"
+            },
+            {
+              "id": "ufop-cedufop-sala-ginastica",
+              "nome": "Sala de ginástica",
+              "tipo": "sala_pratica_corporal",
+              "capacidade": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "desatualizado_verificar"
+            },
+            {
+              "id": "ufop-cedufop-sala-lutas",
+              "nome": "Sala de lutas",
+              "tipo": "sala_pratica_corporal",
+              "capacidade": null,
+              "equipamentos": null,
+              "reservavel_por_estudantes": null,
+              "verificacao": "desatualizado_verificar"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "pendencias_levantamento": [
+    "Capacidade, área e equipamentos de cada espaço do CAC (contato: centrodeconvencoes@ufop.edu.br)",
+    "Regulamento e agendamento do CEDUFOP e lista atual de instalações esportivas (ginásio, campos)",
+    "Auditórios e salas das unidades acadêmicas (Escola de Minas, ICEB, ICSA, etc.)",
+    "Regras de agendamento dos laboratórios multiusuário do NUPEB",
+    "Salas de reunião/auditório no Centro de Convergência",
+    "Campi de Mariana e João Monlevade (não verificados nesta pesquisa)",
+    "Horários de funcionamento e responsável por cada espaço"
+  ]
+}
