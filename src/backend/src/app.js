@@ -35,6 +35,8 @@ const { AuthService } = require('./services/authService');
 const { AuthController } = require('./controllers/authController');
 const { EspacoService } = require('./services/espacoService');
 const { EspacoController } = require('./controllers/espacoController');
+const { RelatorioService } = require('./services/relatorioService');
+const { RelatorioController } = require('./controllers/relatorioController');
 
 /**
  * Lê o corpo JSON da requisição (compatível com o servidor HTTP nativo).
@@ -149,6 +151,10 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
   const disponibilidadeRepository = new DisponibilidadeRepository(reservaRepository);
   const disponibilidadeService = new DisponibilidadeService(disponibilidadeRepository);
   const disponibilidadeController = new DisponibilidadeController(disponibilidadeService);
+
+  // T10.1: relatórios de uso
+  const relatorioService = new RelatorioService(reservaRepository);
+  const relatorioController = new RelatorioController(relatorioService);
 
   // EspacoService usa el repositorio de espacios
   const espacoService = new EspacoService(espacoRepository);
@@ -682,6 +688,15 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           sucesso: true,
           dados: pendentes
         });
+      })();
+      return;
+    }
+
+    // T10.1: GET /api/v1/relatorios/uso — relatório de uso de espaços (apenas administrador)
+    if (req.method === 'GET' && urlObj.pathname === '/api/v1/relatorios/uso') {
+      (async () => {
+        req.query = Object.fromEntries(urlObj.searchParams);
+        await relatorioController.gerarRelatorioUso(req, res);
       })();
       return;
     }

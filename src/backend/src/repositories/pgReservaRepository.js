@@ -63,6 +63,67 @@ class PgReservaRepository {
   }
 
   /**
+   * Relatório de uso de espaços por período.
+   * @param {string} dataInicio - Data início (YYYY-MM-DD)
+   * @param {string} dataFim - Data fim (YYYY-MM-DD)
+   * @param {string} [tipo] - Filtro por tipo de espaço
+   * @param {string} [espacoId] - Filtro por espaço específico
+   * @returns {Promise<Array<object>>} Agregação por espaço
+   */
+  async gerarRelatorioUso(dataInicio, dataFim, tipo = null, espacoId = null) {
+    const params = [dataInicio, dataFim];
+    let tipoClause = '';
+    let espacoClause = '';
+
+    if (tipo) {
+      tipoClause = `AND e.tipo = $${params.length + 1}`;
+      params.push(tipo);
+    }
+
+    if (espacoId) {
+      espacoClause = `AND e.id = $${params.length + 1}`;
+      params.push(espacoId);
+    }
+
+    const sql = `
+      SELECT 
+        e.id, e.codigo, e.nome, e.tipo, e.capacidade,
+        COUNT(r.id) AS total_reservas,
+        COALESCE(SUM(
+          EXTRACT(EPOCH FROM (
+            (r.horario_fim::time - r.horario_inicio::time)
+          )) / 3600
+        ), 0) AS horas_utilizadas,
+        COUNT(CASE WHEN r.status::text LIKE 'CANCELADA%' THEN 1 END) AS cancelamentos,
+        COUNT(CASE WHEN r.status = 'CONFIRMADA' THEN 1 END) AS confirmadas,
+        COUNT(CASE WHEN r.status = 'PENDENTE_APROVACAO' THEN 1 END) AS pendentes
+      FROM espacos e
+      LEFT JOIN reservas r 
+        ON r.espaco_id = e.id
+        AND r.data BETWEEN $1 AND $2
+        ${tipoClause}
+        ${espacoClause}
+      WHERE e.ativo = TRUE
+      GROUP BY e.id, e.codigo, e.nome, e.tipo, e.capacidade
+      ORDER BY e.nome
+    `;
+
+    const result = await query(sql, params);
+    return result.rows.map(row => ({
+      espacoId: row.id,
+      codigo: row.codigo,
+      nome: row.nome,
+      tipo: row.tipo,
+      capacidade: row.capacidade,
+      totalReservas: parseInt(row.total_reservas, 10),
+      horasUtilizadas: parseFloat(row.horas_utilizadas),
+      cancelamentos: parseInt(row.cancelamentos, 10),
+      confirmadas: parseInt(row.confirmadas, 10),
+      pendentes: parseInt(row.pendentes, 10),
+    }));
+  }
+
+  /**
    * Busca un usuario por ID.
    * @param {string} id
    * @returns {Promise<object|null>}

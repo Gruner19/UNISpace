@@ -427,6 +427,70 @@ class ReservaRepository {
     bloqueioRemovido.status = 'CANCELADO';
     return bloqueioRemovido;
   }
+
+  /**
+   * Relatório de uso de espaços por período (memória).
+   * @param {string} dataInicio - Data início (YYYY-MM-DD)
+   * @param {string} dataFim - Data fim (YYYY-MM-DD)
+   * @param {string} [tipo] - Filtro por tipo de espaço
+   * @param {string} [espacoId] - Filtro por espaço específico
+   * @returns {Promise<Array<object>>} Agregação por espaço
+   */
+  async gerarRelatorioUso(dataInicio, dataFim, tipo = null, espacoId = null) {
+    const espacos = Array.from(this.espacos.values()).filter(e => e.ativo !== false);
+    
+    if (tipo) {
+      const filtrados = espacos.filter(e => e.tipo === tipo);
+      espacos.length = 0;
+      espacos.push(...filtrados);
+    }
+    if (espacoId) {
+      const filtrados = espacos.filter(e => e.id === espacoId);
+      espacos.length = 0;
+      espacos.push(...filtrados);
+    }
+
+    const resultado = [];
+    for (const e of espacos) {
+      const reservasEspaco = Array.from(this.reservas.values()).filter(r => 
+        r.espacoId === e.id && 
+        r.data >= dataInicio && 
+        r.data <= dataFim
+      );
+
+      const totalReservas = reservasEspaco.length;
+      let horasUtilizadas = 0;
+      let cancelamentos = 0;
+      let confirmadas = 0;
+      let pendentes = 0;
+
+      for (const r of reservasEspaco) {
+        const inicio = r.horarioInicio.split(':').map(Number);
+        const fim = r.horarioFim.split(':').map(Number);
+        const horas = (fim[0] * 60 + fim[1] - inicio[0] * 60 - inicio[1]) / 60;
+        horasUtilizadas += horas;
+
+        if (r.status?.startsWith('CANCELADA')) cancelamentos++;
+        else if (r.status === 'CONFIRMADA') confirmadas++;
+        else if (r.status === 'PENDENTE_APROVACAO') pendentes++;
+      }
+
+      resultado.push({
+        espacoId: e.id,
+        codigo: e.codigo,
+        nome: e.nome,
+        tipo: e.tipo,
+        capacidade: e.capacidade,
+        totalReservas,
+        horasUtilizadas: Math.round(horasUtilizadas * 100) / 100,
+        cancelamentos,
+        confirmadas,
+        pendentes,
+      });
+    }
+
+    return resultado.sort((a, b) => b.horasUtilizadas - a.horasUtilizadas);
+  }
 }
 
 module.exports = { ReservaRepository };
