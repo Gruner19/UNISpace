@@ -38,6 +38,13 @@
   gap: var(--space-6);
   flex: 1;
   margin-left: var(--space-4);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.app-shell__nav::-webkit-scrollbar {
+  display: none;
 }
 
 .app-shell__nav-link {
@@ -128,6 +135,12 @@
 }
 
 /* ---- Responsive ---- */
+@media (max-width: 1100px) {
+  .app-shell__user-name {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .app-shell__header {
     padding: 0 var(--space-5);
