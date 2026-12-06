@@ -12,6 +12,10 @@ import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { AgendaPage } from '../pages/AgendaPage';
 import { MinhasReservas } from '../pages/MinhasReservas';
+import { AdminEspacosPage } from '../pages/AdminEspacosPage';
+import { PerfilUsuarioAvanzado } from '../pages/PerfilUsuarioAvanzado';
+import { ConfiguracaoNotificacoes } from '../pages/ConfiguracaoNotificacoes';
+import { HelpGuiaSistema } from '../pages/HelpGuiaSistema';
 
 export function AppRoutes() {
   return (
@@ -30,8 +34,41 @@ export function AppRoutes() {
           <RutaProtegida>
             <AgendaPage />
           </RutaProtegida>
-        }
-      />
+        } />
+
+      {/* Rotas protegidas: admin */}
+      <Route
+        path="/admin/espacos"
+        element={
+          <RutaProtegida>
+            <AdminEspacosPage />
+          </RutaProtegida>
+        } />
+
+      {/* Rotas protegidas: perfil y configuración */}
+      <Route
+        path="/perfil/avancado"
+        element={
+          <RutaProtegida>
+            <PerfilUsuarioAvanzado />
+          </RutaProtegida>
+        } />
+
+      <Route
+        path="/notificacoes"
+        element={
+          <RutaProtegida>
+            <ConfiguracaoNotificacoes />
+          </RutaProtegida>
+        } />
+
+      <Route
+        path="/help/guia"
+        element={
+          <RutaProtegida>
+            <HelpGuiaSistema />
+          </RutaProtegida>
+        } />
 
       {/* Fallback para rotas não encontradas */}
       <Route path="/minhas-reservas" element={<MinhasReservas />} />
