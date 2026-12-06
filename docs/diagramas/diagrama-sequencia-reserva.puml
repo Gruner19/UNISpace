@@ -1,0 +1,149 @@
+@startuml UNISpace_Sequencia_Reservar_Ambiente
+title UNISpace — Diagrama de Sequência: Reservar Ambiente (T16 / CU-03)
+autonumber
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+
+actor "Usuário\n(Estudante / Docente)" as USR
+boundary "AgendaPage\n(Frontend React)" as UI
+control "AuthMiddleware\n(JWT)" as AUTH
+control "ReservaController\n(HTTP)" as CTRL
+control "ReservaValidator\n(Domínio)" as VAL
+control "ReservaService\n(Transacional)" as SVC
+control "PrioridadeService\n(RN-04)" as PRIO
+entity "ReservaRepository\n(Mutex / PostgreSQL)" as REPO
+database "Banco de Dados\n(Reservas + Auditoria)" as DB
+
+USR -> UI : Seleciona espaço, data, horário,\nparticipantes e finalidade
+activate UI
+
+UI -> AUTH : POST /api/v1/reservas\nAuthorization: Bearer <JWT>
+activate AUTH
+AUTH -> AUTH : verificarToken(jwt)
+AUTH --> CTRL : req.usuario preenchido
+deactivate AUTH
+activate CTRL
+
+CTRL -> SVC : criarReservaAtomica(payload, usuario)
+activate SVC
+
+' ---- Validações de Entrada e Autenticação ----
+SVC -> VAL : validarEmailInstitucional(usuario.email)
+activate VAL
+alt Usuário não autenticado ou e-mail externo (RN-02)
+  VAL --> SVC : throw ErroDominioReserva (401 / 403)
+  SVC --> CTRL : ErroDominioReserva
+  CTRL --> UI : HTTP 401 / 403 (EMAIL_NAO_INSTITUCIONAL)
+  UI --> USR : Exibe alerta de acesso restrito
+else E-mail institucional válido
+  VAL --> SVC : true
+end
+
+SVC -> VAL : validarPayloadCriacaoReserva(payload)\ncalcularDuracaoMinutos(inicio, fim)
+VAL --> SVC : duracaoMinutos
+deactivate VAL
+
+' ---- Início da Transação Atômica ACID (RN-01 / RN-10) ----
+group critical [Transação Atômica Serializada por espacoId — FOR UPDATE / GiST]
+  SVC -> REPO : executarEmTransacaoAtomica(espacoId, callback)
+  activate REPO
+  REPO -> DB : BEGIN + LOCK espaço (SELECT ... FOR UPDATE)
+  activate DB
+
+  REPO -> DB : buscarEspacoPorId(espacoId)
+  DB --> REPO : espaco
+
+  alt Espaço inexistente (404) ou desativado (RN-12 -> 422)
+    SVC --> REPO : throw ErroDominioReserva
+    REPO -> DB : ROLLBACK + libera lock
+    CTRL --> UI : HTTP 404 / 422 (ESPACO_NAO_ENCONTRADO / ESPACO_INATIVO)
+    UI --> USR : Exibe mensagem de espaço indisponível
+  end
+
+  SVC -> VAL : validarDuracaoReserva(espaco, duracaoMinutos) [RN-08]\nvalidarCapacidadeEspaco(espaco, participantes) [RN-09]
+  activate VAL
+  alt Duração fora dos limites/blocos ou superlotação
+    VAL --> SVC : throw ErroDominioReserva (422)
+    REPO -> DB : ROLLBACK + libera lock
+    CTRL --> UI : HTTP 422 (DURACAO_FORA_DO_LIMITE / CAPACIDADE_EXCEDIDA)
+    UI --> USR : Destaca campo inválido no formulário
+  else Válido
+    VAL --> SVC : true
+  end
+  deactivate VAL
+
+  ' ---- Precedência Soberana de Bloqueios (RN-06) ----
+  SVC -> REPO : listarBloqueiosAtivosEspacoData(espacoId, data)
+  REPO -> DB : SELECT bloqueios ATIVO
+  DB --> REPO : bloqueiosAtivos
+  alt Conflito com bloqueio administrativo/manutenção (RN-06)
+    SVC --> REPO : throw ErroDominioReserva (409)
+    REPO -> DB : ROLLBACK + libera lock
+    CTRL --> UI : HTTP 409 (ESPACO_BLOQUEADO_ADMIN)
+    UI --> USR : Exibe motivo do bloqueio de manutenção
+  end
+
+  ' ---- Anti-sobreposição sob concorrência (RN-01 / RN-10) ----
+  SVC -> REPO : listarReservasConfirmadasEspacoData(espacoId, data)
+  REPO -> DB : SELECT reservas CONFIRMADA
+  DB --> REPO : reservasConfirmadas
+  alt Sobreposição temporal S1 < E2 && E1 > S2 (RN-01 / RN-10)
+    SVC --> REPO : throw ErroDominioReserva (409)
+    REPO -> DB : ROLLBACK + libera lock
+    CTRL --> UI : HTTP 409 (CONFLITO_HORARIO_RESERVA)
+    UI --> USR : Informa conflito e sugere horários livres
+  end
+
+  ' ---- Equidade: Cota Semanal (RN-03) e Prioridade Rotativa (RN-04) ----
+  SVC -> REPO : listarReservasContabilizadasUsuario(usuarioId)
+  REPO -> DB : SELECT reservas contabilizaCota = true
+  DB --> REPO : reservasUsuario
+  alt >= 2 reservas ativas ou > 6h/semana (RN-03)
+    SVC --> REPO : throw ErroDominioReserva (422)
+    REPO -> DB : ROLLBACK + libera lock
+    CTRL --> UI : HTTP 422 (COTA_SEMANAL_EXCEDIDA / LIMITE_RESERVAS_ATIVAS_EXCEDIDO)
+    UI --> USR : Exibe saldo semanal restante
+  end
+
+  opt Prioridade rotativa ativa no espaço (RN-04)
+    SVC -> PRIO : validarAcessoPrioritario(espaco, data, horario, usuario)
+    activate PRIO
+    alt Janela 24h ativa em horário nobre e curso não prioritário
+      PRIO --> SVC : throw ErroDominioReserva (403)
+      REPO -> DB : ROLLBACK + libera lock
+      CTRL --> UI : HTTP 403 (PRIORIDADE_ROTATIVA_ATIVA)
+      UI --> USR : Exibe curso prioritário e horário de abertura geral
+    else Acesso permitido
+      PRIO --> SVC : true
+    end
+    deactivate PRIO
+  end
+
+  ' ---- Persistência Atômica + Auditoria Imutável (RN-13) ----
+  SVC -> REPO : inserirReserva({ status: CONFIRMADA, codigoConfirmacao })
+  REPO -> DB : INSERT INTO reservas\n(validado por EXCLUDE USING gist)
+
+  SVC -> REPO : inserirAuditoria({ acao: CRIACAO_RESERVA })
+  REPO -> DB : INSERT INTO auditoria_reservas
+
+  alt Falha na gravação da reserva ou auditoria (RN-13)
+    DB --> REPO : Exception
+    REPO -> DB : ROLLBACK integral + libera lock
+    REPO --> SVC : Erro interno
+    SVC --> CTRL : Error
+    CTRL --> UI : HTTP 500 (ERRO_INTERNO_TRANSACAO)
+    UI --> USR : Exibe alerta informando que nada foi gravado
+  else Sucesso integral
+    REPO -> DB : COMMIT + libera lock
+    deactivate DB
+    REPO --> SVC : reservaCriada
+    deactivate REPO
+    SVC --> CTRL : reservaCriada
+    deactivate SVC
+    CTRL --> UI : HTTP 201 Created\n{ sucesso: true, dados: reservaCriada }
+    deactivate CTRL
+    UI --> USR : Exibe comprovante com código RES-XXXXXX\ne atualiza "Minhas Reservas"
+    deactivate UI
+  end
+end
+@enduml
