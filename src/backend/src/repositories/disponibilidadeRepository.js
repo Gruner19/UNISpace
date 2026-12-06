@@ -18,35 +18,35 @@ class DisponibilidadeRepository {
 
   /**
    * @param {string} espacoId
-   * @returns {object|null}
+   * @returns {Promise<object|null>}
    */
-  buscarEspacoPorId(espacoId) {
-    return this.reservaRepository.buscarEspacoPorId(espacoId);
+  async buscarEspacoPorId(espacoId) {
+    return await this.reservaRepository.buscarEspacoPorId(espacoId);
   }
 
   /**
-   * @returns {Array<object>} Espaços com `ativo === true` (RN-12)
+   * @returns {Promise<Array<object>>} Espaços com `ativo === true` (RN-12)
    */
-  listarEspacosAtivos() {
-    return this.reservaRepository.listarEspacosAtivos();
-  }
-
-  /**
-   * @param {string} espacoId
-   * @param {string} data - Formato 'YYYY-MM-DD'
-   * @returns {Array<object>} Reservas CONFIRMADAS do espaço na data (RN-01)
-   */
-  listarReservasConfirmadasEspacoData(espacoId, data) {
-    return this.reservaRepository.listarReservasConfirmadasEspacoData(espacoId, data);
+  async listarEspacosAtivos() {
+    return await this.reservaRepository.listarEspacosAtivos();
   }
 
   /**
    * @param {string} espacoId
    * @param {string} data - Formato 'YYYY-MM-DD'
-   * @returns {Array<object>} Bloqueios ATIVOS que abrangem a data (RN-06)
+   * @returns {Promise<Array<object>>} Reservas CONFIRMADAS do espaço na data (RN-01)
    */
-  listarBloqueiosAtivosEspacoData(espacoId, data) {
-    return this.reservaRepository.listarBloqueiosAtivosEspacoData(espacoId, data);
+  async listarReservasConfirmadasEspacoData(espacoId, data) {
+    return await this.reservaRepository.listarReservasConfirmadasEspacoData(espacoId, data);
+  }
+
+  /**
+   * @param {string} espacoId
+   * @param {string} data - Formato 'YYYY-MM-DD'
+   * @returns {Promise<Array<object>>} Bloqueios ATIVOS que abrangem a data (RN-06)
+   */
+  async listarBloqueiosAtivosEspacoData(espacoId, data) {
+    return await this.reservaRepository.listarBloqueiosAtivosEspacoData(espacoId, data);
   }
 }
 

@@ -54,7 +54,7 @@ class ReservaService {
     // 3. Inicia transação atômica serializada no espaço solicitado (RN-10)
     return this.reservaRepository.executarEmTransacaoAtomica(espacoId, async (tx) => {
       // 3.1. Verifica existência e status ativo do espaço (RN-12)
-      const espaco = tx.buscarEspacoPorId(espacoId);
+      const espaco = await tx.buscarEspacoPorId(espacoId);
       if (!espaco) {
         throw new ErroDominioReserva(
           'ESPACO_NAO_ENCONTRADO',
@@ -79,7 +79,7 @@ class ReservaService {
 
       // 3.4. Verifica bloqueios administrativos/manutenção no período (RN-06)
       // #42: bloqueio sem horário explícito cobre o expediente inteiro.
-      const bloqueiosAtivos = tx.listarBloqueiosAtivosEspacoData(espacoId, data);
+      const bloqueiosAtivos = await tx.listarBloqueiosAtivosEspacoData(espacoId, data);
       const bloqueioConflitante = bloqueiosAtivos.find((b) =>
         intervalosConflitam(
           horarioInicio, horarioFim,
@@ -97,7 +97,7 @@ class ReservaService {
       }
 
       // 3.5. Verifica sobreposição com reservas confirmadas existentes (RN-01 e RN-10)
-      const reservasConfirmadas = tx.listarReservasConfirmadasEspacoData(espacoId, data);
+      const reservasConfirmadas = await tx.listarReservasConfirmadasEspacoData(espacoId, data);
       const reservaConflitante = reservasConfirmadas.find((r) =>
         intervalosConflitam(horarioInicio, horarioFim, r.horarioInicio, r.horarioFim)
       );
@@ -117,7 +117,7 @@ class ReservaService {
       }
 
       // 3.6. Valida cota semanal de horas e limite de reservas ativas futuras do usuário (RN-03)
-      const reservasDoUsuario = tx.listarReservasContabilizadasUsuario(contextoUsuario.id);
+      const reservasDoUsuario = await tx.listarReservasContabilizadasUsuario(contextoUsuario.id);
       const reservasConfirmadasUsuario = reservasDoUsuario.filter((r) => r.status === 'CONFIRMADA');
 
       const maxAtivas =
@@ -154,7 +154,7 @@ class ReservaService {
 
       // 3.6b. P2.2 / RN-04: Valida janela exclusiva de prioridade rotativa em horário nobre
       if (this.prioridadeService) {
-        this.prioridadeService.validarAcessoPrioritario({
+        await this.prioridadeService.validarAcessoPrioritario({
           espaco,
           data,
           horarioInicio,
@@ -165,11 +165,11 @@ class ReservaService {
       }
 
       // 3.7. Persiste a reserva confirmada
-      const usuarioPersistido = tx.buscarUsuarioPorId(contextoUsuario.id);
+      const usuarioPersistido = await tx.buscarUsuarioPorId(contextoUsuario.id);
       const cursoIdReserva =
         payload.cursoId || contextoUsuario.cursoId || usuarioPersistido?.cursoId || null;
 
-      const reservaCriada = tx.inserirReserva({
+      const reservaCriada = await tx.inserirReserva({
         espacoId,
         usuarioId: contextoUsuario.id,
         cursoId: cursoIdReserva,
@@ -183,7 +183,7 @@ class ReservaService {
       });
 
       // 3.8. Registra evento na trilha de auditoria imutável dentro da mesma transação (RN-13)
-      tx.inserirAuditoria({
+      await tx.inserirAuditoria({
         reservaId: reservaCriada.id,
         usuarioId: contextoUsuario.id,
         acao: 'CRIACAO_RESERVA',
@@ -213,9 +213,9 @@ class ReservaService {
    * @param {number} duracaoMinutos
    * @private
    */
-  _verificarCotaESaldo(tx, contextoUsuario, duracaoMinutos) {
+  async _verificarCotaESaldo(tx, contextoUsuario, duracaoMinutos) {
     const duracaoHoras = duracaoMinutos / 60;
-    const reservasDoUsuario = tx.listarReservasContabilizadasUsuario(contextoUsuario.id);
+    const reservasDoUsuario = await tx.listarReservasContabilizadasUsuario(contextoUsuario.id);
     const reservasConfirmadasUsuario = reservasDoUsuario.filter((r) => r.status === 'CONFIRMADA');
 
     const maxAtivas =
@@ -279,7 +279,7 @@ class ReservaService {
       );
     }
 
-    const reservaPrevia = this.reservaRepository.buscarReservaPorId(reservaId);
+    const reservaPrevia = await this.reservaRepository.buscarReservaPorId(reservaId);
     if (!reservaPrevia) {
       throw new ErroDominioReserva('RESERVA_NAO_ENCONTRADA', 'A reserva informada não existe.', 404);
     }
@@ -287,7 +287,7 @@ class ReservaService {
     return this.reservaRepository.executarEmTransacaoAtomica(
       reservaPrevia.espacoId,
       async (tx) => {
-        const reserva = tx.buscarReservaPorId(reservaId);
+        const reserva = await tx.buscarReservaPorId(reservaId);
         if (!reserva) {
           throw new ErroDominioReserva('RESERVA_NAO_ENCONTRADA', 'A reserva informada não existe.', 404);
         }
@@ -301,7 +301,7 @@ class ReservaService {
         }
 
         // RN-06: bloqueio administrativo ativo no período impede a confirmação
-        const bloqueiosAtivos = tx.listarBloqueiosAtivosEspacoData(reserva.espacoId, reserva.data);
+        const bloqueiosAtivos = await tx.listarBloqueiosAtivosEspacoData(reserva.espacoId, reserva.data);
         const bloqueioConflitante = bloqueiosAtivos.find((b) =>
           intervalosConflitam(
             reserva.horarioInicio, reserva.horarioFim,
@@ -318,7 +318,7 @@ class ReservaService {
         }
 
         // RN-01 e RN-10: não confirma se houver reserva CONFIRMADA sobreposta
-        const reservasConfirmadas = tx.listarReservasConfirmadasEspacoData(reserva.espacoId, reserva.data);
+        const reservasConfirmadas = await tx.listarReservasConfirmadasEspacoData(reserva.espacoId, reserva.data);
         const reservaConflitante = reservasConfirmadas.find((r) =>
           intervalosConflitam(reserva.horarioInicio, reserva.horarioFim, r.horarioInicio, r.horarioFim)
         );
@@ -337,20 +337,20 @@ class ReservaService {
         }
 
         // RN-03: cota semanal e limite de reservas ativas do solicitante
-        this._verificarCotaESaldo(tx, {
+        await this._verificarCotaESaldo(tx, {
           id: reserva.usuarioId,
           maxReservasAtivas: undefined,
           cotaSemanalHoras: undefined
         }, reserva.duracaoMinutos);
 
         // Confirma a reserva
-        const reservaAtualizada = tx.atualizarStatusReserva(reservaId, {
+        const reservaAtualizada = await tx.atualizarStatusReserva(reservaId, {
           status: 'CONFIRMADA',
           contabilizaCota: true
         });
 
         // RN-13: registro de auditoria da transição de status
-        tx.inserirAuditoria({
+        await tx.inserirAuditoria({
           reservaId: reserva.id,
           usuarioId: contextoAdmin.id,
           acao: 'APROVACAO_RESERVA',
@@ -411,7 +411,7 @@ class ReservaService {
       );
     }
 
-    const reservaPrevia = this.reservaRepository.buscarReservaPorId(reservaId);
+    const reservaPrevia = await this.reservaRepository.buscarReservaPorId(reservaId);
     if (!reservaPrevia) {
       throw new ErroDominioReserva('RESERVA_NAO_ENCONTRADA', 'A reserva informada não existe.', 404);
     }
@@ -419,7 +419,7 @@ class ReservaService {
     return this.reservaRepository.executarEmTransacaoAtomica(
       reservaPrevia.espacoId,
       async (tx) => {
-        const reserva = tx.buscarReservaPorId(reservaId);
+        const reserva = await tx.buscarReservaPorId(reservaId);
         if (!reserva) {
           throw new ErroDominioReserva('RESERVA_NAO_ENCONTRADA', 'A reserva informada não existe.', 404);
         }
@@ -433,14 +433,14 @@ class ReservaService {
         }
 
         const canceladaEm = new Date().toISOString();
-        const reservaAtualizada = tx.atualizarStatusReserva(reservaId, {
+        const reservaAtualizada = await tx.atualizarStatusReserva(reservaId, {
           status: 'CANCELADA_ADMIN',
           motivoCancelamento: motivo || 'Rejeitada pelo administrador',
           canceladaEm
         });
 
         // RN-13: registro de auditoria da rejeição
-        tx.inserirAuditoria({
+        await tx.inserirAuditoria({
           reservaId: reserva.id,
           usuarioId: contextoAdmin.id,
           acao: 'REJEICAO_RESERVA',
@@ -497,7 +497,7 @@ class ReservaService {
       );
     }
 
-    const reservaPrevia = this.reservaRepository.buscarReservaPorId(reservaId);
+    const reservaPrevia = await this.reservaRepository.buscarReservaPorId(reservaId);
     if (!reservaPrevia) {
       throw new ErroDominioReserva(
         'RESERVA_NAO_ENCONTRADA',
@@ -512,7 +512,7 @@ class ReservaService {
     return this.reservaRepository.executarEmTransacaoAtomica(
       reservaPrevia.espacoId,
       async (tx) => {
-        const reserva = tx.buscarReservaPorId(reservaId);
+        const reserva = await tx.buscarReservaPorId(reservaId);
         if (!reserva) {
           throw new ErroDominioReserva(
             'RESERVA_NAO_ENCONTRADA',
@@ -561,7 +561,7 @@ class ReservaService {
               ? 'Cancelada pelo administrador'
               : 'Cancelada pelo usuário';
 
-        const reservaAtualizada = tx.atualizarStatusReserva(reservaId, {
+        const reservaAtualizada = await tx.atualizarStatusReserva(reservaId, {
           status: statusNovo,
           contabilizaCota,
           canceladaEm,
@@ -569,7 +569,7 @@ class ReservaService {
         });
 
         // RN-13: Registro de auditoria obrigatório na mesma transação atômica
-        tx.inserirAuditoria({
+        await tx.inserirAuditoria({
           reservaId: reserva.id,
           usuarioId: contextoUsuario.id,
           acao: 'CANCELAMENTO_RESERVA',

@@ -11,7 +11,7 @@
  * para demonstrar marcação, edição e liberação de manutenção sem backend ativo.
  */
 
-const API_BASE = '/api/v1';
+const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api/v1';
 
 let bloqueiosSimulados = [
   {

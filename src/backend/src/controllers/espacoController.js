@@ -46,10 +46,10 @@ class EspacoController {
    */
   async listarEspacos(req, res) {
     try {
-      const espaços = this.espacoService.listarEspacos();
+      const espacos = await this.espacoService.listarEspacos();
       return this._enviarJson(res, 200, {
         sucesso: true,
-        dados: espaços
+        dados: espacos
       });
     } catch (erro) {
       return this._enviarJson(res, 500, {
@@ -101,7 +101,7 @@ class EspacoController {
         ativo: ativo !== false
       };
 
-      const espacoCriado = this.espacoService.criarEspaco(dados);
+      const espacoCriado = await this.espacoService.criarEspaco(dados);
       return this._enviarJson(res, 201, {
         sucesso: true,
         dados: espacoCriado
@@ -147,7 +147,7 @@ class EspacoController {
         if (req.body[campo] !== undefined) dados[campo] = req.body[campo];
       }
 
-      const espacoAtualizado = this.espacoService.atualizarEspaco(id, dados);
+      const espacoAtualizado = await this.espacoService.atualizarEspaco(id, dados);
       if (!espacoAtualizado) {
         return this._enviarJson(res, 404, {
           sucesso: false,
@@ -184,7 +184,7 @@ class EspacoController {
       if (barrarSeNaoAdmin(req, res, this)) return;
       const id = req.params.id;
 
-      const espacoDesativado = this.espacoService.desativarEspaco(id);
+      const espacoDesativado = await this.espacoService.desativarEspaco(id);
       if (!espacoDesativado) {
         return this._enviarJson(res, 404, {
           sucesso: false,

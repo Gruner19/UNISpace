@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: unispace-postgres
+    environment:
+      POSTGRES_DB: unispace
+      POSTGRES_USER: unispace
+      POSTGRES_PASSWORD: unispace
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./src/database/migracoes:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unispace -d unispace"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - unispace-net
+
+  backend:
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile
+    container_name: unispace-backend
+    environment:
+      DATABASE_URL: postgresql://unispace:unispace@postgres:5432/unispace
+      NODE_ENV: development
+      PORT: 3000
+      HOST: 0.0.0.0
+      JWT_SECRET: "docker-dev-secret-change-in-production"
+      JWT_EXPIRES_IN: 1d
+      CORS_ORIGIN: http://localhost:5173
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - unispace-net
+    volumes:
+      - ./src/backend:/app
+      - /app/node_modules
+    entrypoint: ["sh", "-c", "node src/scripts/seedDatabase.js || true; exec dumb-init -- node src/server.js"]
+
+  frontend:
+    build:
+      context: ./src/frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:3000
+        VITE_USE_REAL_AUTH: "true"
+    container_name: unispace-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - unispace-net
+
+volumes:
+  pgdata:
+
+networks:
+  unispace-net:
+    driver: bridge

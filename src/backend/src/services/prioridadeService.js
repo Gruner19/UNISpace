@@ -72,7 +72,7 @@ class PrioridadeService {
    * @param {object} [opcoes]
    * @returns {object}
    */
-  calcularPrioridadeSemanal(espacoId, semanaReferencia = new Date(), opcoes = {}) {
+  async calcularPrioridadeSemanal(espacoId, semanaReferencia = new Date(), opcoes = {}) {
     const espaco = this.reservaRepository.espacos.get(espacoId);
     if (!espaco) {
       throw new ErroDominioReserva(
@@ -82,7 +82,7 @@ class PrioridadeService {
       );
     }
 
-    const cursos = this.prioridadeRepository.listarCursos();
+    const cursos = await this.prioridadeRepository.listarCursos();
     if (cursos.length === 0) {
       throw new ErroDominioReserva(
         'CURSOS_NAO_CADASTRADOS',
@@ -152,7 +152,7 @@ class PrioridadeService {
     const janelaExclusivaInicio = aberturaDate.toISOString();
     const janelaExclusivaFim = new Date(aberturaDate.getTime() + duracaoJanelaMs).toISOString();
 
-    const prioridadeSalva = this.prioridadeRepository.salvarPrioridade({
+    const prioridadeSalva = await this.prioridadeRepository.salvarPrioridade({
       espacoId,
       semanaReferencia: semanaISO,
       cursoPrioritarioId: vencedor.cursoId,
@@ -186,7 +186,7 @@ class PrioridadeService {
       });
     }
 
-    return this._formatarRespostaPrioridade(prioridadeSalva, espaco, opcoes.dataHoraReferencia || new Date());
+    return await this._formatarRespostaPrioridade(prioridadeSalva, espaco, opcoes.dataHoraReferencia || new Date());
   }
 
   /**
@@ -194,7 +194,7 @@ class PrioridadeService {
    * @param {{ espacoId?: string, semana?: string }} [filtros]
    * @param {Date|string} [dataHoraReferencia]
    */
-  obterPrioridadeAtual(filtros = {}, dataHoraReferencia = new Date()) {
+  async obterPrioridadeAtual(filtros = {}, dataHoraReferencia = new Date()) {
     const agora =
       dataHoraReferencia instanceof Date ? dataHoraReferencia : new Date(dataHoraReferencia);
     const semanaISO = filtros.semana
@@ -215,16 +215,16 @@ class PrioridadeService {
 
     const prioridades = [];
     for (const espaco of espacosAlvo) {
-      let registro = this.prioridadeRepository.buscarPrioridade(espaco.id, semanaISO);
-      if (!registro && this.prioridadeRepository.listarCursos().length > 0) {
-        const calculada = this.calcularPrioridadeSemanal(espaco.id, semanaISO, {
+      let registro = await this.prioridadeRepository.buscarPrioridade(espaco.id, semanaISO);
+      if (!registro && (await this.prioridadeRepository.listarCursos()).length > 0) {
+        const calculada = await this.calcularPrioridadeSemanal(espaco.id, semanaISO, {
           dataHoraReferencia: agora
         });
         prioridades.push(calculada);
         continue;
       }
       if (registro) {
-        prioridades.push(this._formatarRespostaPrioridade(registro, espaco, agora));
+        prioridades.push(await this._formatarRespostaPrioridade(registro, espaco, agora));
       }
     }
 
@@ -240,7 +240,7 @@ class PrioridadeService {
    * a janela exclusiva de 24h para horário nobre.
    * Chamado dentro de ReservaService.criarReservaAtomica().
    */
-  validarAcessoPrioritario({
+  async validarAcessoPrioritario({
     espaco,
     data,
     horarioInicio,
@@ -254,7 +254,7 @@ class PrioridadeService {
     }
 
     const semanaISO = obterInicioSemanaISO(data);
-    const prioridade = this.prioridadeRepository.buscarPrioridade(espaco.id, semanaISO);
+    const prioridade = await this.prioridadeRepository.buscarPrioridade(espaco.id, semanaISO);
     if (!prioridade) {
       return true;
     }
@@ -286,7 +286,7 @@ class PrioridadeService {
     const cursoIdUsuario = contextoUsuario?.cursoId || usuarioPersistido?.cursoId || null;
 
     if (cursoIdUsuario !== prioridade.cursoPrioritarioId) {
-      const cursoPrioritario = this.prioridadeRepository.buscarCursoPorId(
+      const cursoPrioritario = await this.prioridadeRepository.buscarCursoPorId(
         prioridade.cursoPrioritarioId
       );
       const nomeCurso = cursoPrioritario ? cursoPrioritario.nome : prioridade.cursoPrioritarioId;
@@ -310,11 +310,11 @@ class PrioridadeService {
     return true;
   }
 
-  _formatarRespostaPrioridade(registro, espaco, agoraRef) {
+  async _formatarRespostaPrioridade(registro, espaco, agoraRef) {
     const agoraMs = (agoraRef instanceof Date ? agoraRef : new Date(agoraRef)).getTime();
     const inicioMs = Date.parse(registro.janelaExclusivaInicio);
     const fimMs = Date.parse(registro.janelaExclusivaFim);
-    const cursoPrioritario = this.prioridadeRepository.buscarCursoPorId(
+    const cursoPrioritario = await this.prioridadeRepository.buscarCursoPorId(
       registro.cursoPrioritarioId
     );
 

@@ -162,7 +162,7 @@ test('P1.2 Integração — CRUD de espaços (POST, PUT, DELETE soft-delete) fun
 
     // #55: o espaço criado via CRUD está no MESMO catálogo das reservas
     assert.ok(repository.espacos.has(novoId), 'Espaço criado deve existir no catálogo do ReservaRepository');
-    assert.equal(repository.buscarEspacoPorId(novoId), espacoRepository.buscarEspacoPorId(novoId));
+    assert.deepEqual(await repository.buscarEspacoPorId(novoId), await espacoRepository.buscarEspacoPorId(novoId));
 
     // PUT /api/v1/espacos/:id
     const resAtualizar = await fetch(`${baseUrl}/api/v1/espacos/${novoId}`, {
@@ -182,7 +182,7 @@ test('P1.2 Integração — CRUD de espaços (POST, PUT, DELETE soft-delete) fun
       headers: headersAdmin
     });
     assert.equal(resDesativar.status, 200);
-    const espacoNoRepo = espacoRepository.buscarEspacoPorId(novoId);
+    const espacoNoRepo = await espacoRepository.buscarEspacoPorId(novoId);
     assert.equal(espacoNoRepo.ativo, false);
     // #55: desativado some da disponibilidade (catálogo compartilhado)
     const dataFutura = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
@@ -304,7 +304,7 @@ test('#42/#44 Integração — Bloqueio sem horários cancela reservas atingidas
     assert.equal(json.dados.horarioFim, '22:00');
     assert.deepEqual(json.dados.reservasAfetadas, ['res-bloq-1']);
 
-    const cancelada = repository.buscarReservaPorId('res-bloq-1');
+    const cancelada = await repository.buscarReservaPorId('res-bloq-1');
     assert.equal(cancelada.status, 'CANCELADA_BLOQUEIO');
     assert.equal(cancelada.contabilizaCota, false);
 
