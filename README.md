@@ -9,24 +9,12 @@ Plataforma web que centraliza a reserva dos espaços compartilhados da universid
 A reserva informal de salas de estudo, laboratórios, auditórios e áreas esportivas por papel, planilhas ou mensagens gera conflitos de horário, falta de visibilidade, uso concentrado em poucos cursos e ausência de histórico auditável.
 
 O **UNISpace** resolve esse problema oferecendo uma **plataforma web cliente-servidor** com:
-- **Agenda única por espaço** com consulta de disponibilidade em tempo real e filtros por tipo, data, horário e capacidade (`T5`).
-- **Reserva atômica anti-conflito (ACID)** que impede dupla confirmação mesmo sob requisições simultâneas (`RN-01`, `RN-10`) e bloqueio físico no PostgreSQL via `EXCLUDE USING gist` (`T6.1`, `T6.2`).
-- **Regras de equidade**: cota semanal de 6h e limite de 2 reservas futuras ativas por usuário (`RN-03`), prioridade rotativa semanal entre cursos com janela exclusiva de 24h em horário nobre (`RN-04`) e política de cancelamento com prazo de 2h (`RN-05`).
-- **Gestão administrativa completa**: autenticação JWT com e-mail institucional (`RN-02`), CRUD de espaços com soft-delete (`RN-12`), bloqueios soberanos por manutenção com cancelamento em cascata e notificação aos afetados (`RN-06`, `RN-07`), fila de aprovação de reservas especiais (`T9`) e auditoria imutável (`RN-13`).
-
----
-
-## Capturas de Tela (v1.0)
-
-| Login Institucional (`T01`) | Agenda e Disponibilidade (`T02`) |
-|:---:|:---:|
-| ![Login UNISpace](docs/img/t01-login.png) | ![Agenda UNISpace](docs/img/t02-consulta-disponibilidade.png) |
-
-| Minhas Reservas (`T05`) | Painel Administrativo de Espaços (`T06`) |
-|:---:|:---:|
-| ![Minhas Reservas](docs/img/t05-minhas-reservas.png) | ![Admin Espaços](docs/img/t06-gestao-espacos.png) |
-
-Veja todas as capturas e descrições completas em [`docs/interfaces.md`](docs/interfaces.md).
+- **Agenda única por espaço** com consulta de disponibilidade em tempo real e filtros por tipo, data, horário e capacidade.
+- **Reserva atômica anti-conflito (ACID)** que impede dupla confirmação mesmo sob requisições simultâneas (RN-01, RN-10) via advisory locks no PostgreSQL.
+- **Regras de equidade**: cota semanal de 6h e limite de 2 reservas futuras ativas por usuário (RN-03), prioridade rotativa semanal entre cursos com janela exclusiva de 24h em horário nobre (RN-04) e política de cancelamento com prazo de 2h (RN-05).
+- **Gestão administrativa completa**: autenticação JWT com e-mail institucional (RN-02), CRUD de espaços com soft-delete (RN-12), bloqueios soberanos por manutenção com cancelamento em cascata e notificação aos afetados (RN-06, RN-07), fila de aprovação de reservas especiais e auditoria imutável (RN-13).
+- **Relatórios de uso** para gestão (T10): agregação por espaço/tipo/período, gráfico de barras e tabela detalhada.
+- **Histórico de reservas** (T7.3): visualização de reservas passadas, canceladas e rejeitadas com filtros.
 
 ---
 
@@ -35,9 +23,9 @@ Veja todas as capturas e descrições completas em [`docs/interfaces.md`](docs/i
 | Camada | Tecnologia |
 |---|---|
 | **Frontend** | React 18 + Vite 6 + React Router 6 + Vitest & Testing Library |
-| **Backend** | Node.js (>= 18) HTTP API modular em camadas (`routes`, `controllers`, `services`, `repositories`, `validators`, `middlewares`) + JWT |
-| **Banco de Dados** | PostgreSQL 15+ (migrações SQL com `btree_gist` e triggers de auditoria em `src/database/migracoes/`) + repositório em memória para execução local imediata |
-| **CI/CD** | GitHub Actions (`.github/workflows/ci.yml`) executando build + testes de backend e frontend em cada PR |
+| **Backend** | Node.js (>= 18) HTTP API modular em camadas (`controllers`, `services`, `repositories`, `validators`, `middlewares`) + JWT |
+| **Banco de Dados** | PostgreSQL 16 (migrações SQL + triggers de auditoria + advisory locks) + repositório em memória para testes |
+| **Deploy** | Docker Compose (PostgreSQL + Backend + Frontend) — **single command** |
 
 ---
 
@@ -46,84 +34,97 @@ Veja todas as capturas e descrições completas em [`docs/interfaces.md`](docs/i
 ```text
 UNISpace/
 ├── .github/
-│   ├── workflows/ci.yml                  # CI automatizado (Backend + Frontend)
 │   ├── ISSUE_TEMPLATE/subissue-codigo.md
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── docs/
-│   ├── arquitetura/adr-001-stack.md      # Decisão arquitetural da stack (P0.1)
-│   ├── casos-de-uso/                     # Especificações detalhadas (CU-02, CU-03, CU-05, Registro)
-│   ├── diagramas/                        # Casos de uso (T4), Classes (T15) e Sequência (T16)
-│   ├── img/                              # Capturas reais das telas (P3.2)
-│   ├── requisitos/                       # Histórias de usuário (T2/T3), Regras de negócio (T13/P0.5), Glossário
-│   ├── testes/plano-aceitacao.md         # Plano de aceitação e casos críticos (P3.1)
-│   ├── UX/prototipo-telas.md             # Wireframes, User Flows e protótipo navegável (T17)
-│   ├── interfaces.md                     # Catálogo visual de telas (Entrega 3 / P3.2)
-│   └── planejamento-sprints.md           # Calendário, papéis e backlog completo
+│   ├── arquitetura/
+│   │   ├── adr-001-stack.md              # Decisão arquitetural da stack
+│   │   └── requisitos-nao-funcionais.md  # 73 RNFs categorizados
+│   ├── casos-de-uso/                     # CU detalhados (consultar, manutenção, registrar, reservar)
+│   ├── diagramas/                        # Classes, Sequência reserva
+│   ├── entrega/
+│   │   └── relatorio-final.md            # Relatório final MVP
+│   ├── apresentacao/
+│   │   └── apresentacao-ensaio.md        # Roteiro 15min + demo 5min
+│   ├── qa/
+│   │   ├── plano-testes-aceitacao.md     # 28 cenários TA-01..TA-28
+│   │   └── revisao-consistencia.md       # Matrizes + 8 inconsistências
+│   ├── requisitos/
+│   │   ├── casos-uso/
+│   │   │   └── t10-gerar-relatorio-uso.md
+│   │   ├── glossario.md
+│   │   ├── historias-usuario-alta.md
+│   │   ├── historias-usuario-media-baixa.md
+│   │   └── regras-de-negocio.md          # 15 RNs
+│   ├── testes/plano-aceitacao.md
+│   ├── UX/prototipo-telas.md
+│   ├── interfaces.md
+│   ├── planejamento-sprints.md
+│   └── figma-mcp-integration.md
 ├── src/
-│   ├── backend/                          # API REST Node.js + suíte de testes unitários e de integração
-│   ├── frontend/                         # SPA React + Vite + suíte Vitest
-│   └── database/                         # Modelo relacional, migração GiST/auditoria e script de teste SQL
-├── README.md
-└── CONTRIBUTING.md
+│   ├── backend/                          # API REST Node.js + 89 testes
+│   ├── frontend/                         # SPA React + 55 testes Vitest
+│   └── database/
+│       ├── migracoes/000_esquema_base.sql
+│       ├── migracoes/README.md
+│       └── modelo/modelo-relacional.md
+├── .dockerignore
+├── .gitignore
+├── .editorconfig
+├── docker-compose.yml                    # 3 serviços: postgres, backend, frontend
+├── AGENTS.md
+├── CONTRIBUTING.md
+└── README.md
 ```
 
 ---
 
-## Como Executar Localmente (Setup Completo)
+## Como Executar (Deploy Único Comando)
 
-### Pré-requisitos
-- **Node.js >= 18** (recomendado Node 20 LTS)
-- **PostgreSQL 15+** *(opcional — necessário apenas para validar a migração SQL; o backend roda localmente em memória com dados seed prontos)*
+### Com Docker (Recomendado — Produção/Dev)
 
-### 1. Clonar o repositório
 ```bash
 git clone https://github.com/Gruner19/UNISpace.git
 cd UNISpace
+docker compose up --build -d
+# PostgreSQL:5432 | Backend:3000 | Frontend:5173
 ```
 
-### 2. Iniciar o Backend (`http://localhost:3000`)
+**Health checks:**
+```bash
+curl http://localhost:3000/health
+# {"sucesso":true,"status":"ok","modo":"postgresql"}
+curl http://localhost:5173
+```
+
+### Local (Sem Docker — Backend em Memória)
+
+**Backend (`http://localhost:3000`):**
 ```bash
 cd src/backend
-cp .env.example .env      # Linux/macOS (no Windows: copy .env.example .env)
-npm run build             # Verificação de sintaxe
-npm test                  # Executa toda a suíte de testes do backend
-npm start                 # Inicia a API na porta 3000 (ou npm run dev com --watch)
+cp .env.example .env
+npm test        # 89 testes
+npm run dev     # --watch
 ```
-> O backend não requer dependências externas (`npm install` desnecessário).
 
-### 3. Iniciar o Frontend (`http://localhost:5173`)
-Em outro terminal:
+**Frontend (`http://localhost:5173`):**
 ```bash
 cd src/frontend
-cp .env.example .env      # Opcional: defina VITE_USE_REAL_AUTH=true para conectar ao backend real
 npm install
-npm test                  # Executa a suíte Vitest + Testing Library
-npm run dev               # Abre a interface em http://localhost:5173
-```
-
-### 4. Build de Produção (Frontend)
-```bash
-cd src/frontend
-npm run build             # Gera o bundle otimizado em src/frontend/dist/
-npm run preview           # Pré-visualiza o build de produção
-```
-
-### 5. Banco de Dados PostgreSQL (Opcional — Migração T6.1)
-```bash
-psql "$DATABASE_URL" -f src/database/migracoes/001_t6_1_restricao_anti_sobreposicao_e_auditoria.sql
-psql "$DATABASE_URL" -f src/database/scripts/testar_concorrencia_e_sobreposicao.sql
+npm test        # 55 testes
+npm run dev
 ```
 
 ---
 
-## Credenciais de Demonstração (Seed Local)
+## Credenciais de Demonstração (Seed Automático)
 
 | Perfil | E-mail Institucional | Senha |
 |---|---|---|
 | **Estudante** | `demo@aluno.ufop.edu.br` | `SenhaSegura123!` |
 | **Administrador** | `admin@ufop.edu.br` | `AdminSeguro123!` |
 
-Espaços pré-carregados no seed: `espaco-lab-01`, `espaco-sala-01`, `espaco-aud-01`, `espaco-quadra-01`.
+Espaços seedados: `espaco-lab-01`, `espaco-sala-01`, `espaco-aud-01`, `espaco-quadra-01`.
 
 ---
 
@@ -131,40 +132,92 @@ Espaços pré-carregados no seed: `espaco-lab-01`, `espaco-sala-01`, `espaco-aud
 
 | Método | Rota | Descrição | Acesso |
 |:---:|---|---|---|
-| `GET` | `/health` | Verificação de saúde do servidor | Público |
-| `POST` | `/api/v1/auth/login` | Autenticação com e-mail institucional e emissão de JWT | Público |
-| `POST` | `/api/v1/auth/registrar` | Cadastro de novo usuário institucional | Público |
-| `GET` | `/api/v1/espacos` | Lista espaços cadastrados | Autenticado / Público |
-| `POST` / `PUT` / `DELETE` | `/api/v1/espacos/:id` | Criar, editar e desativar (soft-delete RN-12) espaços | Administrador |
-| `GET` | `/api/v1/espacos/disponibilidade` | Consulta agenda com filtros de data, tipo, capacidade e turno | Público / Autenticado |
-| `GET` / `POST` | `/api/v1/reservas` | Listar minhas reservas / Criar reserva atômica (`RN-01`..`RN-13`) | Autenticado |
-| `DELETE` / `PUT` | `/api/v1/reservas/:id` (`/cancelar`) | Cancelar reserva (`RN-05`, `RN-11`) e liberar horário | Titular ou Admin |
-| `GET` / `POST` | `/api/v1/reservas/pendentes` (`/:id/aprovar`, `/:id/rejeitar`) | Fila de aprovação de reservas especiais (`T9`) | Administrador |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/v1/bloqueios` | Gestão de bloqueios de manutenção com cancelamento em cascata (`RN-06`, `RN-07`) | Administrador |
-| `GET` | `/api/v1/cota/saldo` | Saldo da cota semanal de 6h e limite de 2 reservas ativas (`RN-03`) | Autenticado |
-| `GET` / `POST` | `/api/v1/prioridades/atual` (`/calcular`) | Consulta e cálculo da prioridade rotativa semanal (`RN-04`) | Público / Admin |
-| `GET` | `/api/v1/avisos/afectados` | Consulta avisos disparados por bloqueios ou decisões administrativas | Autenticado |
+| `GET` | `/health` | Health check | Público |
+| `POST` | `/auth/login` | Login JWT | Público |
+| `POST` | `/auth/registrar` | Registro usuário | Público |
+| `GET` | `/espacos` | Catálogo espaços ativos | Público |
+| `GET` | `/espacos/disponibilidade` | Consulta agenda (data, horário, tipo, capacidade) | Público |
+| `POST` | `/reservas` | Criar reserva (validações RN-01..RN-13) | Autenticado |
+| `GET` | `/reservas` | Minhas reservas ativas | Autenticado |
+| `GET` | `/reservas?historico=true` | **Histórico completo** (canceladas, rejeitadas) | Autenticado |
+| `DELETE` | `/reservas/:id` | Cancelar ≥2h (devolve cota) | Titular/Admin |
+| `PUT` | `/reservas/:id/cancelar` | Cancelar <2h (mantém cota) | Titular/Admin |
+| `GET` | `/reservas/pendentes` | Fila aprovação reservas especiais | Admin |
+| `POST` | `/reservas/:id/aprovar` | Aprovar reserva pendente | Admin |
+| `POST` | `/reservas/:id/rejeitar` | Rejeitar reserva pendente | Admin |
+| `POST/GET/PUT/DELETE` | `/bloqueios` | Bloqueios manutenção (cascata RN-06/07) | Admin |
+| `GET` | `/cota/saldo` | Saldo cota semanal (6h, máx 2 ativas) | Autenticado |
+| `GET/POST` | `/prioridades/atual` (`/calcular`) | Prioridade rotativa semanal por curso | Público/Admin |
+| `GET` | `/avisos/afectados` | Avisos por cancelamentos/bloqueios | Autenticado |
+| `GET` | `/relatorios/uso` | **Relatório uso espaços** (agregado, gráficos) | Admin |
+
+**Padrão resposta:**
+```json
+{ "sucesso": true, "dados": {...} }
+{ "sucesso": false, "erro": { "codigo": "...", "mensagem": "..." } }
+```
 
 ---
 
-## Fluxo de Trabalho e Contribuição
+## Testes
+
+| Camada | Framework | Testes | Status |
+|---|---|---|---|
+| **Backend** | `node --test` (nativo) | 89 | ✅ 100% passing |
+| **Frontend** | Vitest + React Testing Library | 55 | ✅ 100% passing |
+| **Total** | | **144** | **✅ All passing** |
+
+```bash
+# Backend
+cd src/backend && npm test
+
+# Frontend
+cd src/frontend && npm test
+```
+
+**Destaques:**
+- Concorrência: 8 requisições paralelas mesmo slot → 1 confirma, 0 deadlock
+- Transação atômica: falha auditoria → ROLLBACK, status preservado
+- Integração completa: login → reserva → cancelamento → relatório → histórico
+
+---
+
+## Documentação Entregue
+
+| Área | Arquivos |
+|---|---|
+| **Requisitos** | 15 RNs, HUs alta/média/baixa, Glossário, CU T10 completo |
+| **Arquitetura** | ADR-001, 73 RNFs (desempenho, segurança, escalabilidade, usabilidade, operabilidade) |
+| **QA** | Plano 28 cenários aceitação (TA-01..28), Revisão consistência (matrizes + 8 ICs) |
+| **Entrega** | Relatório final MVP (métricas, dívidas v1.1, lições aprendidas) |
+| **Apresentação** | Roteiro 15min + demo 5min passo a passo, slides, checklist, Q&A |
+
+---
+
+## Fluxo de Trabalho
 
 Consulte [`CONTRIBUTING.md`](CONTRIBUTING.md):
-1. Cada tarefa é desenvolvida em branch dedicada (`feature/<tarefa>`).
-2. Nenhum commit é feito diretamente em `main`.
-3. Todo Pull Request passa por CI (`.github/workflows/ci.yml`) e aprovação do revisor designado antes do merge.
+1. Cada tarefa em branch dedicada (`feature/<tarefa>`)
+2. Nenhum commit direto em `main`
+3. PR passa por testes (144) + aprovação antes do merge
 
 ---
 
-## Quadro Kanban e Release
+## Dívidas Técnicas Conhecidas (v1.1+)
 
-- **Quadro Kanban:** <https://github.com/users/Gruner19/projects/3/views/1>
-- **Milestones:** <https://github.com/Gruner19/UNISpace/milestones>
-- **Release:** `v1.0`
+| Item | Prioridade |
+|---|---|
+| Refresh token + rotação JWT | Alta |
+| Rate limiting (`express-rate-limit`) | Alta |
+| Prometheus/Grafana observabilidade | Média |
+| GitHub Actions CI/CD | Alta |
+| Notificações tempo real (SSE/WS) | Média |
+| Particionamento `reservas` (`pg_partman`) | Baixa |
+| E2E Playwright + WCAG 2.1 AA | Média |
 
 ---
 
-## Integrantes do Grupo
+## Integrantes
 
 - César Eduardo Paredes Torres
 - Jordan Rivaldo Correa García
@@ -172,3 +225,9 @@ Consulte [`CONTRIBUTING.md`](CONTRIBUTING.md):
 - Grunner Sánchez Morales
 - Fabricio Rodriguez Benitez
 - Ryan Alessandro Lazaro Urtecho
+
+---
+
+## Licença
+
+Projeto acadêmico — Engenharia de Software II (UFOP, 2026/2).
