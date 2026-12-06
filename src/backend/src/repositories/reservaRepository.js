@@ -32,7 +32,18 @@ class ReservaRepository {
     for (const reserva of reservas) {
       this.reservas.set(reserva.id, { ...reserva });
     }
-    this.bloqueios = bloqueios.map((b) => ({ ...b }));
+    // #42: bloqueio sem horário explícito cobre o expediente completo do campus
+    // (07:00–22:00, igual ao schema SQL `horario_inicio/horario_fim NOT NULL`),
+    // nunca deve gerar FORMATO_HORARIO_INVALIDO ao cruzar com reservas.
+    this.bloqueios = bloqueios.map((b) => ({
+      horarioInicio: '07:00',
+      horarioFim: '22:00',
+      status: 'ATIVO',
+      ...b,
+      horarioInicio: b.horarioInicio || '07:00',
+      horarioFim: b.horarioFim || '22:00',
+      status: b.status || 'ATIVO'
+    }));
   }
 
   /**
@@ -229,6 +240,81 @@ class ReservaRepository {
   }
 
   /**
+   * Reservas que contabilizam na cota (RN-03/RN-05): CONFIRMADA, CONCLUIDA ou
+   * CANCELADA_USUARIO tardia (< 2h) com contabilizaCota = true. É a mesma
+   * seleção usada por `criarReservaAtomica` dentro da transação, para que
+   * GET /api/v1/cota/saldo (#58) reflita a regra que efetivamente bloqueia.
+   * @param {string} usuarioId
+   * @returns {Array<object>}
+   */
+  listarReservasContabilizadasPorUsuario(usuarioId) {
+    return Array.from(this.reservas.values()).filter(
+      (reserva) =>
+        reserva.usuarioId === usuarioId &&
+        reserva.contabilizaCota === true &&
+        (reserva.status === 'CONFIRMADA' ||
+          reserva.status === 'CONCLUIDA' ||
+          reserva.status === 'CANCELADA_USUARIO')
+    );
+  }
+
+  /**
+   * Reservas de um usuário (para GET /api/v1/reservas — T7.2 "Minhas reservas").
+   * @param {string} usuarioId
+   * @param {string[]} [statuses] - padrão: ativas (CONFIRMADA, PENDENTE_APROVACAO)
+   * @returns {Array<object>} ordenadas por data e horário de início
+   */
+  listarReservasPorUsuario(
+    usuarioId,
+    statuses = ['CONFIRMADA', 'PENDENTE_APROVACAO']
+  ) {
+    return Array.from(this.reservas.values())
+      .filter(
+        (reserva) =>
+          reserva.usuarioId === usuarioId && statuses.includes(reserva.status)
+      )
+      .sort((a, b) =>
+        `${a.data}T${a.horarioInicio}`.localeCompare(`${b.data}T${b.horarioInicio}`)
+      );
+  }
+
+  /**
+   * Reservas ativas de um espaço num período (candidatas ao cancelamento
+   * automático quando um bloqueio é criado/ampliado — #42/#44, RN-06/RN-07).
+   * @param {string} espacoId
+   * @param {string} dataInicio - 'YYYY-MM-DD'
+   * @param {string} dataFim - 'YYYY-MM-DD'
+   * @returns {Array<object>}
+   */
+  listarReservasAtivasEspacoPeriodo(espacoId, dataInicio, dataFim) {
+    return Array.from(this.reservas.values()).filter(
+      (reserva) =>
+        reserva.espacoId === espacoId &&
+        (reserva.status === 'CONFIRMADA' || reserva.status === 'PENDENTE_APROVACAO') &&
+        reserva.data >= dataInicio &&
+        reserva.data <= dataFim
+    );
+  }
+
+  /**
+   * Registra um evento de auditoria fora de transação (RN-13), ex.: criação
+   * de bloqueio e seu cancelamento em cascata de reservas afetadas.
+   * @param {object} dados - { reservaId, bloqueioId?, usuarioId, acao, statusAnterior, statusNovo, ipSolicitante, detalhes }
+   * @returns {object}
+   */
+  registrarAuditoria(dados) {
+    const registro = {
+      id: crypto.randomUUID(),
+      reservaId: null,
+      bloqueioId: null,
+      ...dados,
+      dataHora: new Date().toISOString()
+    };
+    this.auditoria.push(registro);
+    return registro;
+  }
+
+  /**
    * Registra uma notificação na fila em memória (efeito colateral fire-and-forget;
    * não entra no rollback de reservas/auditoria).
    * @param {object} notificacao
@@ -237,6 +323,15 @@ class ReservaRepository {
   registrarNotificacao(notificacao) {
     this.notificacoes.push({ ...notificacao });
     return { ...notificacao };
+  }
+
+  /**
+   * Lista as notificações registradas na fila (para API de avisos a afetados).
+   * Retém todas as notificações disparadas por transações atômicas (fire-and-forget).
+   * @returns {Array<object>}
+   */
+  listarAvisos() {
+    return Array.from(this.notificacoes).map((n) => ({ ...n }));
   }
 
   /**
@@ -253,6 +348,71 @@ class ReservaRepository {
     const atualizada = { ...reserva, ...alteracoes };
     this.reservas.set(id, atualizada);
     return { ...atualizada };
+  }
+
+  /** 
+   * Lista todos os bloqueios ativos do sistema. 
+   * @returns {Array<object>}
+   */
+  listarBloqueios() {
+    return this.bloqueios.filter((b) => b.status === 'ATIVO');
+  }
+
+  /**
+   * Cria um novo bloqueio de manutenção.
+   * #42: `horarioInicio`/`horarioFim` são opcionais; sem eles, o bloqueio
+   * cobre todo o expediente (07:00–22:00), como no schema SQL (NOT NULL).
+   * @param {object} dados - { espacoId, dataInicio, dataFim, [horarioInicio, horarioFim,] motivo, [administradorId] }
+   * @returns {object} O bloqueio criado
+   */
+  criarBloqueio(dados) {
+    const id = dados.id || crypto.randomUUID();
+    const bloqueio = {
+      id,
+      espacoId: dados.espacoId,
+      dataInicio: dados.dataInicio,
+      dataFim: dados.dataFim,
+      horarioInicio: dados.horarioInicio || '07:00',
+      horarioFim: dados.horarioFim || '22:00',
+      motivo: dados.motivo || 'Bloqueio de manutenção',
+      status: 'ATIVO',
+      criadoEm: new Date().toISOString()
+    };
+    if (dados.administradorId) bloqueio.administradorId = dados.administradorId;
+    this.bloqueios.push(bloqueio);
+    return bloqueio;
+  }
+
+  /** 
+   * Atualiza um bloqueio existente.
+   * @param {string} id
+   * @param {object} dados - campos a atualizar (dataFim, motivo)
+   * @returns {object|null} O bloqueio actualizado ou null si no encontrado
+   */
+  atualizarBloqueio(id, dados) {
+    const bloqueio = this.bloqueios.find((b) => b.id === id);
+    if (!bloqueio) return null;
+    // #42: permitir ampliar o período/horário (a rota dispara o cancelamento
+    // em cascata das reservas que passarem a ser atingidas).
+    if (dados.dataInicio) bloqueio.dataInicio = dados.dataInicio;
+    bloqueio.dataFim = dados.dataFim || bloqueio.dataFim;
+    if (dados.horarioInicio) bloqueio.horarioInicio = dados.horarioInicio;
+    if (dados.horarioFim) bloqueio.horarioFim = dados.horarioFim;
+    bloqueio.motivo = dados.motivo || bloqueio.motivo;
+    return bloqueio;
+  }
+
+  /** 
+   * Remove (desactiva) um bloqueio existente.
+   * @param {string} id
+   * @returns {object|null} O bloqueio removido ou null si no encontrado
+   */
+  removerBloqueio(id) {
+    const indice = this.bloqueios.findIndex((b) => b.id === id);
+    if (indice === -1) return null;
+    const bloqueioRemovido = this.bloqueios[indice];
+    bloqueioRemovido.status = 'CANCELADO';
+    return bloqueioRemovido;
   }
 }
 

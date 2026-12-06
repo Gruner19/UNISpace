@@ -72,6 +72,13 @@ Justificativa:
 
 Reavaliar T9 após a Sprint 4, com base no uso real da plataforma.
 
+> **Atualização (integração main):** apesar desta decisão, a API de aprovação
+> especial (T9.1, #45) foi implementada e mergeada (PR #76, migración
+> `002_t9_aprovacao_reserva.sql`, endpoints `aprovar`/`rejeitar`). A UI da
+> fila de aprovação (T9.2, #46) segue pendente. Ou seja: "adiar" vale para o
+> escopo planejado original, mas o backend T9.1 já existe em `main` e deve
+> ser tratado como vigente ao fechar #10/#45.
+
 ### Resumo dos valores decididos
 
 | Regra | Valor |

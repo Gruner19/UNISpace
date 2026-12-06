@@ -21,8 +21,9 @@ const styles = {
     backgroundColor: 'var(--color-bg)',
   },
   header: {
-    backgroundColor: 'var(--color-primary)',
-    color: '#fff',
+    backgroundColor: 'var(--color-4)',
+    borderBottom: '1px solid var(--color-2)',
+    color: 'var(--color-text-primary)',
     padding: '1rem 1.5rem',
     display: 'flex',
     alignItems: 'center',
@@ -144,9 +145,9 @@ const styles = {
     border: '1px solid #ef4444',
   },
   buttonSecondary: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    color: '#fff',
-    border: '1px solid rgba(255, 255, 255, 0.3)',
+    backgroundColor: 'var(--color-3)',
+    color: 'var(--color-text-primary)',
+    border: '1px solid var(--color-1)',
   },
 };
 /**
@@ -179,16 +180,6 @@ export function MinhasReservas() {
     }
   }, [usuario]);
 
-  // Atualizar lista após cancelamento
-  useEffect(() => {
-    if (reservaParaCancelar) {
-      setReservas((prevReservas) =>
-        prevReservas.filter((res) => res.id !== reservaParaCancelar)
-      );
-      setReservaParaCancelar(null);
-    }
-  }, [reservaParaCancelar]);
-
   const handleCancelar = async (reservaId) => {
     setReservaParaCancelar(reservaId);
     setAbrirModal(true);
@@ -197,18 +188,19 @@ export function MinhasReservas() {
   const confirmarCancelamento = async () => {
     if (!reservaParaCancelar) return;
 
+    const reservaId = reservaParaCancelar;
     try {
-      const resultado = await cancelarReserva(reservaParaCancelar);
+      const resultado = await cancelarReserva(reservaId);
       console.log(resultado);
 
-      // Fechar modal e atualizar lista
+      // Só remove da lista DEPOIS do cancelamento confirmado pelo backend
+      // (antes, um useEffect removia o item ao abrir o modal, mesmo cancelando a ação)
+      setReservas((prevReservas) => prevReservas.filter((res) => res.id !== reservaId));
       setAbrirModal(false);
       setReservaParaCancelar(null);
 
       // Exibir sucesso
       window.alert(resultado.mensagem || 'Reserva cancelada com sucesso.');
-
-      // A lista será atualizada pelo useEffect
     } catch (erro) {
       console.error('Erro ao cancelar reserva:', erro);
       window.alert(
@@ -260,7 +252,7 @@ export function MinhasReservas() {
               >
                 <div style={styles.reservationInfo}>
                   <div style={styles.reservationDetails}>
-                    <strong>Espaço:</strong> {reserva.espace}
+                    <strong>Espaço:</strong> {reserva.espacoNome || reserva.espace || reserva.espacoId}
                   </div>
                   <div style={styles.reservationDetails}>
                     <strong>Data:</strong> {reserva.data}

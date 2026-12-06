@@ -1,6 +1,35 @@
 'use strict';
 
 const { EspacoService } = require('../services/espacoService');
+const { identificarUsuarioOpcional } = require('../middlewares/authMiddleware');
+
+/**
+ * #55: POST/PUT/DELETE /api/v1/espacos exigem ADMINISTRADOR (JWT ou, em
+ * desenvolvimento, os cabeçalhos x-usuario-* — mesmo fallback das rotas de
+ * bloqueios/reservas). Retorna a resposta de erro já enviada (true) ou o
+ * usuário autorizado (false = prosseguir).
+ */
+function barrarSeNaoAdmin(req, res, controller) {
+  identificarUsuarioOpcional(req);
+  if (!req.usuario?.id && req.headers['x-usuario-id']) {
+    req.usuario = {
+      id: req.headers['x-usuario-id'],
+      email: req.headers['x-usuario-email'],
+      perfil: req.headers['x-usuario-perfil'] || 'ESTUDANTE'
+    };
+  }
+  if (!req.usuario || req.usuario.perfil !== 'ADMINISTRADOR') {
+    controller._enviarJson(res, 403, {
+      sucesso: false,
+      erro: {
+        codigo: 'PERFIL_NAO_AUTORIZADO',
+        mensagem: 'Apenas administradores podem cadastrar, editar ou desativar espaços.'
+      }
+    });
+    return true;
+  }
+  return false;
+}
 
 class EspacoController {
   constructor(espacoService) {
@@ -40,10 +69,9 @@ class EspacoController {
    */
   async criarEspaco(req, res) {
     try {
-      // Identificar usuário (mesmo padrão de outras rotas)
-      identificarUsuarioOpcional(req);
+      if (barrarSeNaoAdmin(req, res, this)) return;
 
-      const { nome, tipo, capacidade } = req.body;
+      const { nome, tipo, capacidade } = req.body || {};
       if (!nome || !tipo || capacidade === undefined) {
         return this._enviarJson(res, 400, {
           sucesso: false,
@@ -54,12 +82,23 @@ class EspacoController {
         });
       }
 
+      // Repassar o catálogo completo (#55); id ausente é gerado no repositório.
+      const {
+        id, codigo, localizacao, predio, duracaoMinimaMinutos,
+        duracaoMaximaMinutos, blocoMinutos, horarioNobreInicio, horarioNobreFim, ativo
+      } = req.body;
       const dados = {
-        id: req.body.id || `espaco-${Date.now()}`,
-        nome,
-        tipo,
-        capacidade,
-        ativo: req.body.ativo !== false
+        nome, tipo, capacidade,
+        ...(id !== undefined ? { id } : {}),
+        ...(codigo !== undefined ? { codigo } : {}),
+        ...(localizacao !== undefined ? { localizacao } : {}),
+        ...(predio !== undefined ? { predio } : {}),
+        ...(duracaoMinimaMinutos !== undefined ? { duracaoMinimaMinutos } : {}),
+        ...(duracaoMaximaMinutos !== undefined ? { duracaoMaximaMinutos } : {}),
+        ...(blocoMinutos !== undefined ? { blocoMinutos } : {}),
+        ...(horarioNobreInicio !== undefined ? { horarioNobreInicio } : {}),
+        ...(horarioNobreFim !== undefined ? { horarioNobreFim } : {}),
+        ativo: ativo !== false
       };
 
       const espacoCriado = this.espacoService.criarEspaco(dados);
@@ -85,10 +124,10 @@ class EspacoController {
    */
   async atualizarEspaco(req, res) {
     try {
-      identificarUsuarioOpcional(req);
+      if (barrarSeNaoAdmin(req, res, this)) return;
       const id = req.params.id;
 
-      const { nome, tipo, capacidade, ativo } = req.body;
+      const { nome, tipo, capacidade } = req.body || {};
       if (!nome || !tipo || capacidade === undefined) {
         return this._enviarJson(res, 400, {
           sucesso: false,
@@ -99,12 +138,14 @@ class EspacoController {
         });
       }
 
-      const dados = {
-        nome,
-        tipo,
-        capacidade,
-        ativo: atativo !== undefined ? ativo : undefined
-      };
+      const dados = { nome, tipo, capacidade };
+      const opcionais = [
+        'ativo', 'codigo', 'localizacao', 'predio', 'duracaoMinimaMinutos',
+        'duracaoMaximaMinutos', 'blocoMinutos', 'horarioNobreInicio', 'horarioNobreFim'
+      ];
+      for (const campo of opcionais) {
+        if (req.body[campo] !== undefined) dados[campo] = req.body[campo];
+      }
 
       const espacoAtualizado = this.espacoService.atualizarEspaco(id, dados);
       if (!espacoAtualizado) {
@@ -140,7 +181,7 @@ class EspacoController {
    */
   async desativarEspaco(req, res) {
     try {
-      identificarUsuarioOpcional(req);
+      if (barrarSeNaoAdmin(req, res, this)) return;
       const id = req.params.id;
 
       const espacoDesativado = this.espacoService.desativarEspaco(id);

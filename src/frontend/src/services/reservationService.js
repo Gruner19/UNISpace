@@ -33,7 +33,13 @@ export async function getMinhasReservas() {
     }
 
     const dados = await resposta.json();
-    return dados.reservas || [];
+    // Backend: { sucesso, dados: [...] } (GET /api/v1/reservas, T7.2)
+    const lista = dados.dados || dados.reservas || [];
+    return lista.map((r) => ({
+      ...r,
+      espacoNome: r.espacoNome || r.espacoId,
+      espace: r.espacoNome || r.espacoId
+    }));
   }
 
   // Modo simulado - retorna reservas fictícias para desenvolvimento
