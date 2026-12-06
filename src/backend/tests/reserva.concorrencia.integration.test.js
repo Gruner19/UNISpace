@@ -224,7 +224,7 @@ test('T6.4 — Requisições simultâneas em espaços diferentes são confirmada
   }
 });
 
-test('T6.4 — Mesmo usuário em requisições simultâneas respeita o limite de 2 reservas ativas (RN-03)', async () => {
+test('T6.4 — Mesmo usuário em requisições simultâneas respeita o limite de 5 reservas ativas (RN-03)', async () => {
   const { porta, repository, encerrar } = await iniciarServidor();
 
   try {
@@ -235,7 +235,9 @@ test('T6.4 — Mesmo usuário em requisições simultâneas respeita o limite de
       ['08:30', '09:00'],
       ['09:00', '09:30'],
       ['09:30', '10:00'],
-      ['10:00', '10:30']
+      ['10:00', '10:30'],
+      ['10:30', '11:00'],
+      ['11:00', '11:30']
     ];
 
     const respostas = await Promise.all(
@@ -251,12 +253,12 @@ test('T6.4 — Mesmo usuário em requisições simultâneas respeita o limite de
     const sucessos = respostas.filter((r) => r.status === 201);
     const excedidos = respostas.filter((r) => r.status === 422);
 
-    assert.equal(sucessos.length, 2, 'A cota de reservas ativas deve valer sob concorrência');
-    assert.equal(excedidos.length, 3);
+    assert.equal(sucessos.length, 5, 'A cota de reservas ativas deve valer sob concorrência');
+    assert.equal(excedidos.length, 2);
     assert.ok(
       excedidos.every((r) => r.json.erro.codigo === 'LIMITE_RESERVAS_ATIVAS_EXCEDIDO')
     );
-    assert.equal(repository.reservas.size, 2);
+    assert.equal(repository.reservas.size, 5);
   } finally {
     await encerrar();
   }

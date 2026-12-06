@@ -270,18 +270,18 @@ test('T9.1 Integração — Aprovação bloqueada por conflito com reserva confi
   }
 });
 
-test('T9.1 Integração — Aprovação bloqueada por limite de reservas ativas (RN-03) retorna 422', async () => {
+test('T9.1 Integração — Aprovação bloqueada por cota semanal (RN-03) retorna 422', async () => {
   const { server } = criarServidorReserva(seedAprovacao({ cotaEst1: true }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
 
   try {
-    // user-est-1 já tem 2 reservas confirmadas (res-cota-a, res-cota-b) = o limite de
-    // reservas ativas simultâneas (RN-03). Como 2 reservas x 3h = 6h já esgotam a cota
-    // semanal, a checagem de horas só é alcançada se o limite de quantidade for flexibilizado.
+    // user-est-1 já tem 2 reservas confirmadas (res-cota-a, res-cota-b) = 6h usadas.
+    // Com MAX_RESERVAS_ATIVAS_FUTURAS=5, o limite de quantidade não é atingido.
+    // A cota semanal de 6h é esgotada primeiro → COTA_SEMANAL_EXCEDIDA.
     const resposta = await enviar(port, 'POST', '/api/v1/reservas/res-pendente-cota/aprovar', undefined, cabecalhosAdmin());
     assert.equal(resposta.status, 422);
-    assert.equal(resposta.json.erro.codigo, 'LIMITE_RESERVAS_ATIVAS_EXCEDIDO');
+    assert.equal(resposta.json.erro.codigo, 'COTA_SEMANAL_EXCEDIDA');
   } finally {
     server.close();
   }
