@@ -534,6 +534,43 @@ class PgReservaRepository {
   }
 
   /**
+   * Atualiza o status e campos relacionados de uma reserva existente (fuera de transação).
+   * @param {string} id
+   * @param {object} alteracoes - ex.: { status, motivoCancelamento, canceladaEm, contabilizaCota }
+   * @returns {Promise<object|null>}
+   */
+  async atualizarStatusReserva(id, alteracoes) {
+    const sets = [];
+    const params = [id];
+    let paramIdx = 2;
+
+    const camposPermitidos = {
+      status: 'status',
+      contabilizaCota: 'contabiliza_cota',
+      canceladaEm: 'cancelada_em',
+      motivoCancelamento: 'motivo_cancelamento',
+    };
+
+    for (const [campoEntrada, campoDb] of Object.entries(camposPermitidos)) {
+      if (alteracoes[campoEntrada] !== undefined) {
+        sets.push(`${campoDb} = $${paramIdx++}`);
+        params.push(alteracoes[campoEntrada]);
+      }
+    }
+
+    if (sets.length === 0) return this.buscarReservaPorId(id);
+
+    const sql = `UPDATE reservas SET ${sets.join(', ')} WHERE id = $1
+                 RETURNING id, codigo_confirmacao, espaco_id, usuario_id, curso_id,
+                           data, horario_inicio, horario_fim,
+                           EXTRACT(EPOCH FROM (horario_fim - horario_inicio)) / 60 AS duracao_minutos,
+                           numero_participantes, finalidade, status, contabiliza_cota,
+                           cancelada_em, motivo_cancelamento, ip_solicitante, criado_em`;
+    const result = await query(sql, params);
+    return result.rows[0] ? this._mapearReserva(result.rows[0]) : null;
+  }
+
+  /**
    * Crea un nuevo espacio.
    * @param {object} dados
    * @returns {Promise<object>}
