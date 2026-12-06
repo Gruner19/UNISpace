@@ -14,26 +14,6 @@ import { useState, useEffect } from 'react';
 import { cancelarReserva, getMinhasReservas } from '../services/reservationService';
 
 const styles = {
-  page: {
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    backgroundColor: 'var(--color-bg)',
-  },
-  header: {
-    backgroundColor: 'var(--color-4)',
-    borderBottom: '1px solid var(--color-2)',
-    color: 'var(--color-text-primary)',
-    padding: '1rem 1.5rem',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brand: {
-    fontSize: '1.25rem',
-    fontWeight: 800,
-    letterSpacing: '-0.025em',
-  },
   title: {
     fontSize: '1.875rem',
     fontWeight: 800,
@@ -43,13 +23,6 @@ const styles = {
   subtitle: {
     color: 'var(--color-text-secondary)',
     marginBottom: '2rem',
-  },
-  reservationsSection: {
-    flex: 1,
-    padding: '2rem 1.5rem',
-    maxWidth: '1100px',
-    margin: '0 auto',
-    width: '100%',
   },
   emptyState: {
     textAlign: 'center',
@@ -221,29 +194,19 @@ export function MinhasReservas() {
   }
 
   return (
-    <div style={styles.page}>
-      {/* Barra de navegação */}
-      <header style={styles.header}>
-        <span style={styles.brand}>🏛️ UNISpace</span>
-        <span style={{ fontSize: '0.875rem', opacity: 0.9 }}>
-          {usuario.nome}
-        </span>
-      </header>
+    <>
+      <h1 style={styles.title}>Minhas Reservas</h1>
+      <p style={styles.subtitle}>
+        Confira suas reservas ativas e gerencie seus horários
+      </p>
 
-      {/* Conteúdo principal */}
-      <main style={styles.reservationsSection}>
-        <h1 style={styles.title}>Minhas Reservas</h1>
-        <p style={styles.subtitle}>
-          Confira suas reservas ativas e gerencie seus horários
-        </p>
-
-        {carregando ? (
-          <p>Carregando reservas...</p>
-        ) : reservas.length === 0 ? (
-          <div style={styles.emptyState}>
-            <p>Não há reservas ativas no momento.</p>
-          </div>
-        ) : (
+      {carregando ? (
+        <p>Carregando reservas...</p>
+      ) : reservas.length === 0 ? (
+        <div style={styles.emptyState}>
+          <p>Não há reservas ativas no momento.</p>
+        </div>
+      ) : (
           <div style={styles.reservationsList}>
             {reservas.map((reserva) => (
               <div
@@ -303,7 +266,6 @@ export function MinhasReservas() {
             </div>
           </div>
         )}
-      </main>
-    </div>
+    </>
   );
 }

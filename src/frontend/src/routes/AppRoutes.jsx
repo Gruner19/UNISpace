@@ -2,10 +2,9 @@
  * AppRoutes.jsx — Configuração de rotas do UNISpace (P1.3)
  *
  * Define as rotas públicas e protegidas da aplicação.
- * Novas rotas (T5.2, T6.3, T7.2, etc.) serão adicionadas aqui conforme
- * as sub-issues forem implementadas.
+ * Usa MainLayout como layout compartilhado em rotas autenticadas (via Outlet).
  */
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 
 import { RutaProtegida } from './RutaProtegida';
 import { LoginPage } from '../pages/LoginPage';
@@ -16,65 +15,42 @@ import { AdminEspacosPage } from '../pages/AdminEspacosPage';
 import { PerfilUsuarioAvanzado } from '../pages/PerfilUsuarioAvanzado';
 import { ConfiguracaoNotificacoes } from '../pages/ConfiguracaoNotificacoes';
 import { HelpGuiaSistema } from '../pages/HelpGuiaSistema';
+import { MainLayout } from '../components/layout/MainLayout';
+
+/**
+ * Layout protegido: exige autenticação e renderiza o MainLayout.
+ * O conteúdo da rota é injetado via <Outlet />.
+ */
+function LayoutProtegido() {
+  return (
+    <RutaProtegida>
+      <MainLayout>
+        <Outlet />
+      </MainLayout>
+    </RutaProtegida>
+  );
+}
 
 export function AppRoutes() {
   return (
     <Routes>
-      {/* Rota raiz → redireciona para a agenda (ou login se não autenticado) */}
+      {/* Rota raiz → redireciona para a agenda */}
       <Route path="/" element={<Navigate to="/agenda" replace />} />
 
-      {/* Rota pública: login */}
+      {/* Rotas públicas */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/registrar" element={<RegisterPage />} />
 
-      {/* Rotas protegidas */}
-      <Route
-        path="/agenda"
-        element={
-          <RutaProtegida>
-            <AgendaPage />
-          </RutaProtegida>
-        } />
-
-      {/* Rotas protegidas: admin */}
-      <Route
-        path="/admin/espacos"
-        element={
-          <RutaProtegida>
-            <AdminEspacosPage />
-          </RutaProtegida>
-        } />
-
-      {/* Rotas protegidas: perfil y configuración */}
-      <Route
-        path="/perfil/avancado"
-        element={
-          <RutaProtegida>
-            <PerfilUsuarioAvanzado />
-          </RutaProtegida>
-        } />
-
-      <Route
-        path="/notificacoes"
-        element={
-          <RutaProtegida>
-            <ConfiguracaoNotificacoes />
-          </RutaProtegida>
-        } />
-
-      <Route
-        path="/help/guia"
-        element={
-          <RutaProtegida>
-            <HelpGuiaSistema />
-          </RutaProtegida>
-        } />
-
-      {/* Fallback para rotas não encontradas */}
-      <Route path="/minhas-reservas" element={<MinhasReservas />} />
-
-      {/* Fallback para rotas não encontradas */}
-      <Route path="*" element={<Navigate to="/agenda" replace />} />
+      {/* Rotas protegidas com layout compartilhado */}
+      <Route element={<LayoutProtegido />}>
+        <Route path="/agenda" element={<AgendaPage />} />
+        <Route path="/minhas-reservas" element={<MinhasReservas />} />
+        <Route path="/admin/espacos" element={<AdminEspacosPage />} />
+        <Route path="/perfil/avancado" element={<PerfilUsuarioAvanzado />} />
+        <Route path="/notificacoes" element={<ConfiguracaoNotificacoes />} />
+        <Route path="/help/guia" element={<HelpGuiaSistema />} />
+        <Route path="*" element={<Navigate to="/agenda" replace />} />
+      </Route>
     </Routes>
   );
 }

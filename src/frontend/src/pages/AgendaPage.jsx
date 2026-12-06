@@ -12,49 +12,7 @@ import { useState, useEffect } from 'react';
 import { buscarDisponibilidade } from '../services/availabilityService';
 
 const estilos = {
-  page: {
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    backgroundColor: 'var(--color-bg)',
-  },
-  header: {
-    backgroundColor: 'var(--color-4)',
-    borderBottom: '1px solid var(--color-2)',
-    color: 'var(--color-text-primary)',
-    padding: '1rem 1.5rem',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brand: {
-    fontSize: '1.25rem',
-    fontWeight: 800,
-    letterSpacing: '-0.025em',
-  },
-  nav: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '1rem',
-  },
-  userInfo: {
-    fontSize: '0.875rem',
-    opacity: 0.9,
-  },
-  logoutBtn: {
-    padding: '0.375rem 0.875rem',
-    backgroundColor: 'var(--color-3)',
-    border: '1px solid var(--color-1)',
-    borderRadius: '0.375rem',
-    color: 'var(--color-text-primary)',
-    fontSize: '0.875rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-  },
   main: {
-    flex: 1,
-    padding: '2rem 1.5rem',
     maxWidth: '1100px',
     margin: '0 auto',
     width: '100%',
@@ -220,33 +178,16 @@ export function AgendaPage() {
     setFiltros({ ...filtros, [e.target.name]: e.target.value });
   };
 
-  const perfilLabel = usuario?.perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Estudante';
-
   return (
-    <div style={estilos.page}>
-      {/* Header */}
-      <header style={estilos.header}>
-        <span style={estilos.brand}>🏛️ UNISpace</span>
-        <nav style={estilos.nav}>
-          <span style={estilos.userInfo}>
-            {usuario?.nome} · {perfilLabel}
-          </span>
-          <button style={estilos.logoutBtn} onClick={handleSair}>
-            Sair
-          </button>
-        </nav>
-      </header>
+    <>
+      <h1 style={estilos.title}>Agenda de Espaços</h1>
+      <p style={estilos.subtitle}>
+        Bem-vindo(a), <strong>{usuario?.nome}</strong>! Consulte a disponibilidade
+        e reserve o espaço que precisar.
+      </p>
 
-      {/* Main Content */}
-      <main style={estilos.main}>
-        <h1 style={estilos.title}>Agenda de Espaços</h1>
-        <p style={estilos.subtitle}>
-          Bem-vindo(a), <strong>{usuario?.nome}</strong>! Consulte a disponibilidade
-          e reserve o espaço que precisar.
-        </p>
-
-        {/* Filtros */}
-        <section style={estilos.filterSection}>
+      {/* Filtros */}
+      <section style={estilos.filterSection}>
           <h3 style={estilos.filterLabel}>Filtros</h3>
 
           <div style={estilos.flexRow}>
@@ -389,7 +330,6 @@ export function AgendaPage() {
             })}
           </div>
         )}
-      </main>
-    </div>
+      </>
   );
 }
