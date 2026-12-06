@@ -8,9 +8,20 @@ const crypto = require('node:crypto');
  * em memória para uso das camadas de serviço e controle.
  */
 class EspacoRepository {
-  constructor(dadosIniciais = {}) {
-    this.espacos = new Map();
-    this._carregarSeed(dadosIniciais);
+  /**
+   * @param {object} [dadosIniciais]
+   * @param {Map} [espacosCompartilhados] - Map do ReservaRepository (#55):
+   * quando informado, é a ÚNICA fonte de espaços (reservas, disponibilidade
+   * e CRUD /api/v1/espacos leem/escrevem o mesmo catálogo). O seed já foi
+   * carregado pelo ReservaRepository, por isso não é recarregado aqui.
+   */
+  constructor(dadosIniciais = {}, espacosCompartilhados = null) {
+    if (espacosCompartilhados instanceof Map) {
+      this.espacos = espacosCompartilhados;
+    } else {
+      this.espacos = new Map();
+      this._carregarSeed(dadosIniciais);
+    }
   }
 
   _carregarSeed({ espacos = [] } = {}) {
@@ -20,21 +31,13 @@ class EspacoRepository {
   }
 
   /**
-   * Lista todos os espaços disponíveis no catálogo.
-   * Apenas os campos id, nome, tipo, capacidade (compatível com teste T6.3).
-   * @returns {Array<object>} Array de objetos com { id, nome, tipo, capacidade }
+   * Lista todos os espaços disponíveis no catálogo (inclui inativos, para o
+   * painel admin #57 distinguir ativo/inativo pela flag `ativo` — RN-12).
+   * Superconjunto de { id, nome, tipo, capacidade } (contrato T6.3 mantido).
+   * @returns {Array<object>}
    */
   listarEspacos() {
-    const resultado = [];
-    for (const espaco of this.espacos.values()) {
-      resultado.push({
-        id: espaco.id,
-        nome: espaco.nome,
-        tipo: espaco.tipo,
-        capacidade: espaco.capacidade
-      });
-    }
-    return resultado;
+    return Array.from(this.espacos.values(), (espaco) => ({ ...espaco }));
   }
 
   /**
@@ -54,11 +57,12 @@ class EspacoRepository {
    */
   criarEspaco(dados) {
     const id = dados.id || crypto.randomUUID();
+    // #55: preservar os campos do catálogo (codigo, localizacao, durações,
+    // horário nobre...) para que um espaço criado via API seja reservável
+    // e apareça na disponibilidade, e não só { id, nome, tipo, capacidade }.
     const espaco = {
+      ...dados,
       id,
-      nome: dados.nome,
-      tipo: dados.tipo,
-      capacidade: dados.capacidade,
       ativo: dados.ativo !== false // por padrão ativo
     };
     this.espacos.set(id, espaco);

@@ -18,6 +18,10 @@ const { REGRAS_NEGOCIO } = require('./config/regrasNegocio');
 const { EspacoRepository } = require('./repositories/espacoRepository');
 const { EspacoService } = require('./services/espacoService');
 const { EspacoController } = require('./controllers/espacoController');
+const {
+  intervalosConflitam,
+  converterHorarioParaMinutos
+} = require('./validators/reservaValidator');
 
 /**
  * Lê o corpo JSON da requisição (compatível com o servidor HTTP nativo).
@@ -92,10 +96,63 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
   const disponibilidadeService = new DisponibilidadeService(disponibilidadeRepository);
   const disponibilidadeController = new DisponibilidadeController(disponibilidadeService);
 
-  // P1.2: catálogo de espaços (GET /api/v1/espacos)
-  const espacoRepository = new EspacoRepository(dadosSeed);
+  // P1.2 (#55): catálogo de espaços COMPARTILHADO com o ReservaRepository —
+  // criar/editar/desativar via /api/v1/espacos reflete imediatamente em
+  // /api/v1/reservas e em /api/v1/espacos/disponibilidade (mesmo Map).
+  const espacoRepository = new EspacoRepository(dadosSeed, repository.espacos);
   const espacoService = new EspacoService(espacoRepository);
   const espacoController = new EspacoController(espacoService);
+
+  /**
+   * #42/#44 (RN-06, RN-07, RN-13): ao criar/ampliar um bloqueio, cancela em
+   * cascata as reservas ativas atingidas (status CANCELADA_BLOQUEIO, sem
+   * contabilizar cota), audita o bloqueio e cada cancelamento, e avisa
+   * cada usuário afetado (fila consultada em GET /api/v1/avisos/afectados).
+   * @returns {string[]} ids das reservas canceladas
+   */
+  function aplicarBloqueioNasReservas(bloqueio, usuarioAdmin, ipSolicitante) {
+    const horarioInicio = bloqueio.horarioInicio || '07:00';
+    const horarioFim = bloqueio.horarioFim || '22:00';
+    const afetadas = repository
+      .listarReservasAtivasEspacoPeriodo(bloqueio.espacoId, bloqueio.dataInicio, bloqueio.dataFim)
+      .filter((r) =>
+        intervalosConflitam(r.horarioInicio, r.horarioFim, horarioInicio, horarioFim)
+      );
+
+    for (const reserva of afetadas) {
+      repository.atualizarStatusReserva(reserva.id, {
+        status: 'CANCELADA_BLOQUEIO',
+        contabilizaCota: false,
+        canceladaEm: new Date().toISOString(),
+        motivoCancelamento: `Cancelada por bloqueio de manutenção: ${bloqueio.motivo}`
+      });
+      repository.registrarAuditoria({
+        reservaId: reserva.id,
+        bloqueioId: bloqueio.id,
+        usuarioId: usuarioAdmin?.id || null,
+        acao: 'CANCELAMENTO_POR_BLOQUEIO',
+        statusAnterior: reserva.status,
+        statusNovo: 'CANCELADA_BLOQUEIO',
+        ipSolicitante,
+        detalhes: {
+          espacoId: reserva.espacoId,
+          data: reserva.data,
+          horarioInicio: reserva.horarioInicio,
+          horarioFim: reserva.horarioFim,
+          motivoBloqueio: bloqueio.motivo
+        }
+      });
+      repository.registrarNotificacao({
+        usuarioId: reserva.usuarioId,
+        reservaId: reserva.id,
+        tipo: 'RESERVA_CANCELADA_BLOQUEIO',
+        assunto: 'Sua reserva foi cancelada por bloqueio de manutenção',
+        corpo: `Sua reserva do espaço ${reserva.espacoId} em ${reserva.data} das ${reserva.horarioInicio} às ${reserva.horarioFim} foi cancelada por um bloqueio de manutenção. Motivo: ${bloqueio.motivo}`,
+        ipSolicitante
+      });
+    }
+    return afetadas.map((r) => r.id);
+  }
 
   const usuarioRepository = new UsuarioRepository(dadosSeed.usuarios || []);
   const authService = new AuthService(usuarioRepository);
@@ -258,10 +315,12 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
-    // P8.3: GET /api/v1/avisos/afectados (avisos disparados por transações)
+    // P8.3: GET /api/v1/avisos/afectados (avisos disparados por transações;
+    // #44: inclui os de bloqueio. Cada usuário vê os seus; admin vê todos.)
     if (req.method === 'GET' && urlObj.pathname === '/api/v1/avisos/afectados') {
       (async () => {
         identificarUsuarioOpcional(req);
+        popularUsuarioPorCabecalhosDev(req);
 
         if (!req.usuario || !req.usuario.id) {
           res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -274,7 +333,12 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           return;
         }
 
-        const avisos = repository.listarAvisos();
+        const avisos = repository
+          .listarAvisos()
+          .filter(
+            (a) =>
+              req.usuario.perfil === 'ADMINISTRADOR' || a.usuarioId === req.usuario.id
+          );
         return enviarJson(res, 200, {
           sucesso: true,
           dados: avisos
@@ -344,17 +408,68 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
             );
             return;
           }
+          if (dataFim < dataInicio) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'PERIODO_INVALIDO', mensagem: 'dataFim deve ser igual ou posterior a dataInicio.' }
+              })
+            );
+            return;
+          }
+          // #42: horários são opcionais (default = expediente 07:00–22:00 no
+          // repositório); quando informados, devem ser HH:MM coerentes.
+          const horarioInicio = corpo.horarioInicio || '07:00';
+          const horarioFim = corpo.horarioFim || '22:00';
+          try {
+            if (converterHorarioParaMinutos(horarioFim) <= converterHorarioParaMinutos(horarioInicio)) {
+              throw new Error('INTERVALO_HORARIO_INCOERENTE');
+            }
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(
+              JSON.stringify({
+                sucesso: false,
+                erro: { codigo: 'HORARIO_INVALIDO', mensagem: 'Informe horarioInicio/horarioFim em HH:MM, com fim posterior ao início.' }
+              })
+            );
+            return;
+          }
 
           const bloqueioCriado = repository.criarBloqueio({
             espacoId,
             dataInicio,
             dataFim,
-            motivo: corpo.motivo || 'Bloqueio de manutenção'
+            horarioInicio,
+            horarioFim,
+            motivo: corpo.motivo || 'Bloqueio de manutenção',
+            administradorId: req.usuario?.id
+          });
+
+          // #42/#44: cancela reservas atingidas, audita o bloqueio (RN-13)
+          // e avisa os usuários afetados (RN-07).
+          const reservasAfetadas = aplicarBloqueioNasReservas(
+            bloqueioCriado, req.usuario, req.usuario?.ip || req.socket?.remoteAddress
+          );
+          repository.registrarAuditoria({
+            reservaId: null,
+            bloqueioId: bloqueioCriado.id,
+            usuarioId: req.usuario?.id || null,
+            acao: 'CRIACAO_BLOQUEIO',
+            statusAnterior: null,
+            statusNovo: 'ATIVO',
+            ipSolicitante: req.usuario?.ip || req.socket?.remoteAddress,
+            detalhes: {
+              espacoId, dataInicio, dataFim, horarioInicio, horarioFim,
+              motivo: bloqueioCriado.motivo,
+              reservasAfetadas
+            }
           });
 
           return enviarJson(res, 201, {
             sucesso: true,
-            dados: bloqueioCriado
+            dados: { ...bloqueioCriado, reservasAfetadas }
           });
         })();
         return;
@@ -403,9 +518,14 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
             return;
           }
 
+          // #42: se a ampliação passou a atingir reservas, cancela/avisa/audita.
+          const reservasAfetadas = aplicarBloqueioNasReservas(
+            bloqueioAtualizado, req.usuario, req.usuario?.ip || req.socket?.remoteAddress
+          );
+
           return enviarJson(res, 200, {
             sucesso: true,
-            dados: bloqueioAtualizado
+            dados: { ...bloqueioAtualizado, reservasAfetadas }
           });
         })();
         return;
@@ -580,10 +700,43 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
-    // P2.1: GET /api/v1/cota/saldo (saldo semanal de horas do usuário)
+    // T7.2: GET /api/v1/reservas — reservas ativas do usuário autenticado
+    // ("Minhas reservas"); sem isto a tela só funcionava com dados simulados.
+    if (req.method === 'GET' && urlObj.pathname === '/api/v1/reservas') {
+      (async () => {
+        identificarUsuarioOpcional(req);
+        popularUsuarioPorCabecalhosDev(req);
+
+        if (!req.usuario || !req.usuario.id) {
+          return enviarJson(res, 401, {
+            sucesso: false,
+            erro: { codigo: 'USUARIO_NAO_AUTENTICADO', mensagem: 'É necessário estar autenticado para listar suas reservas.' }
+          });
+        }
+
+        const statusParam = urlObj.searchParams.get('status');
+        const statuses = statusParam
+          ? statusParam.split(',').map((s) => s.trim()).filter(Boolean)
+          : undefined;
+        const reservas = repository
+          .listarReservasPorUsuario(req.usuario.id, statuses)
+          .map((r) => ({
+            ...r,
+            espacoNome: repository.buscarEspacoPorId(r.espacoId)?.nome || r.espacoId
+          }));
+
+        return enviarJson(res, 200, { sucesso: true, dados: reservas });
+      })();
+      return;
+    }
+
+    // P2.1 (#58): GET /api/v1/cota/saldo — mesma contabilização de RN-03/RN-05
+    // usada ao criar a reserva (inclui canceladas tardias < 2h que contam na
+    // cota), não apenas as CONFIRMADA.
     if (req.method === 'GET' && urlObj.pathname === '/api/v1/cota/saldo') {
       (async () => {
         identificarUsuarioOpcional(req);
+        popularUsuarioPorCabecalhosDev(req);
 
         if (!req.usuario || !req.usuario.id) {
           res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -597,26 +750,44 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
         }
 
         const usuarioId = req.usuario.id;
-        const reservasDoUsuario = repository.listarReservasConfirmadasPorUsuario(usuarioId);
+        const contabilizadas = repository.listarReservasContabilizadasPorUsuario(usuarioId);
+        const confirmadas = repository.listarReservasConfirmadasPorUsuario(usuarioId);
 
-        const minutosUsadosNaSemana = reservasDoUsuario.reduce(
+        const minutosUsados = contabilizadas.reduce(
           (acc, r) => acc + (r.duracaoMinutos || 0),
           0
         );
-        const horasUsadasNaSemana = minutosUsadosNaSemana / 60;
+        const horasUsadas = minutosUsados / 60;
         const cotaMaximaHoras = REGRAS_NEGOCIO.COTA_SEMANAL_MAXIMA_HORAS;
         const maxReservasAtivas = REGRAS_NEGOCIO.MAX_RESERVAS_ATIVAS_FUTURAS;
-        const reservasAtivasCount = reservasDoUsuario.length;
+
+        // Semana atual (segunda–domingo) da data de referência, como recorte informativo.
+        const referencia = obterAgora ? new Date(obterAgora()) : new Date();
+        const diaSemana = (referencia.getDay() + 6) % 7; // 0 = segunda
+        const inicioSemana = new Date(referencia);
+        inicioSemana.setDate(referencia.getDate() - diaSemana);
+        const fimSemana = new Date(inicioSemana);
+        fimSemana.setDate(inicioSemana.getDate() + 6);
+        const iso = (d) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const semanaInicio = iso(inicioSemana);
+        const semanaFim = iso(fimSemana);
+        const minutosNaSemanaAtual = contabilizadas
+          .filter((r) => r.data >= semanaInicio && r.data <= semanaFim)
+          .reduce((acc, r) => acc + (r.duracaoMinutos || 0), 0);
 
         return enviarJson(res, 200, {
           sucesso: true,
           dados: {
             cotaMaximaHoras,
-            horasUsadas: horasUsadasNaSemana.toFixed(1),
-            horasDisponiveis: (cotaMaximaHoras - horasUsadasNaSemana).toFixed(1),
-            reservasAtivas: reservasAtivasCount,
+            horasUsadas: horasUsadas.toFixed(1),
+            horasDisponiveis: (cotaMaximaHoras - horasUsadas).toFixed(1),
+            horasUsadasNaSemanaAtual: (minutosNaSemanaAtual / 60).toFixed(1),
+            semanaInicio,
+            semanaFim,
+            reservasAtivas: confirmadas.length,
             maxReservasAtivas,
-            dentroDaCota: horasUsadasNaSemana <= cotaMaximaHoras
+            dentroDaCota: horasUsadas <= cotaMaximaHoras
           }
         });
       })();

@@ -78,9 +78,13 @@ class ReservaService {
       validarCapacidadeEspaco(espaco, numeroParticipantes);
 
       // 3.4. Verifica bloqueios administrativos/manutenção no período (RN-06)
+      // #42: bloqueio sem horário explícito cobre o expediente inteiro.
       const bloqueiosAtivos = tx.listarBloqueiosAtivosEspacoData(espacoId, data);
       const bloqueioConflitante = bloqueiosAtivos.find((b) =>
-        intervalosConflitam(horarioInicio, horarioFim, b.horarioInicio, b.horarioFim)
+        intervalosConflitam(
+          horarioInicio, horarioFim,
+          b.horarioInicio || '07:00', b.horarioFim || '22:00'
+        )
       );
 
       if (bloqueioConflitante) {
@@ -299,7 +303,10 @@ class ReservaService {
         // RN-06: bloqueio administrativo ativo no período impede a confirmação
         const bloqueiosAtivos = tx.listarBloqueiosAtivosEspacoData(reserva.espacoId, reserva.data);
         const bloqueioConflitante = bloqueiosAtivos.find((b) =>
-          intervalosConflitam(reserva.horarioInicio, reserva.horarioFim, b.horarioInicio, b.horarioFim)
+          intervalosConflitam(
+            reserva.horarioInicio, reserva.horarioFim,
+            b.horarioInicio || '07:00', b.horarioFim || '22:00'
+          )
         );
         if (bloqueioConflitante) {
           throw new ErroDominioReserva(

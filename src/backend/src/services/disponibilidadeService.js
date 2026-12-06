@@ -215,8 +215,12 @@ class DisponibilidadeService {
    * @private
    */
   _classificarSlot(slot, reservas, bloqueios) {
+    // #42: bloqueio sem horário explícito cobre o expediente inteiro.
     const bloqueio = bloqueios.find((b) =>
-      intervalosConflitam(slot.horarioInicio, slot.horarioFim, b.horarioInicio, b.horarioFim)
+      intervalosConflitam(
+        slot.horarioInicio, slot.horarioFim,
+        b.horarioInicio || '07:00', b.horarioFim || '22:00'
+      )
     );
 
     if (bloqueio) {

@@ -138,6 +138,14 @@ const estilos = {
     backgroundColor: 'var(--color-danger-bg)',
     color: '#ef4444',
   },
+  badgeBloqueado: {
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    color: '#f59e0b',
+  },
+  slotBloqueado: {
+    borderColor: '#f59e0b',
+    color: '#f59e0b',
+  },
   spaceInfo: {
     fontSize: '0.875rem',
     color: 'var(--color-text-secondary)',
@@ -168,6 +176,8 @@ export function AgendaPage() {
     data: new Date().toISOString().split('T')[0],
     tipo: '',
     capacidadeMinima: '',
+    horarioInicio: '',
+    horarioFim: '',
   });
   const [disponibilidade, setDisponibilidade] = useState(null);
   const [carregando, setCarregando] = useState(false);
@@ -188,6 +198,11 @@ export function AgendaPage() {
         };
         if (filtros.tipo) params.tipo = filtros.tipo;
         if (filtros.capacidadeMinima) params.capacidadeMinima = Number(filtros.capacidadeMinima);
+        // #34: filtro por janela de horário (o backend exige início+fim juntos)
+        if (filtros.horarioInicio && filtros.horarioFim) {
+          params.horarioInicio = filtros.horarioInicio;
+          params.horarioFim = filtros.horarioFim;
+        }
 
         const result = await buscarDisponibilidade(params);
         setDisponibilidade(result);
@@ -263,7 +278,24 @@ export function AgendaPage() {
               placeholder="Cap. mínima"
               style={estilos.input}
             />
-            <button onClick={() => setFiltros({ data: filtros.data, tipo: '', capacidadeMinima: '' })}>
+            <input
+              type="time"
+              name="horarioInicio"
+              aria-label="Horário de início"
+              value={filtros.horarioInicio}
+              onChange={handleFilterChange}
+              style={estilos.input}
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="time"
+              name="horarioFim"
+              aria-label="Horário de fim"
+              value={filtros.horarioFim}
+              onChange={handleFilterChange}
+              style={estilos.input}
+            />
+            <button onClick={() => setFiltros({ data: filtros.data, tipo: '', capacidadeMinima: '', horarioInicio: '', horarioFim: '' })}>
               Limpar filtros
             </button>
           </div>
@@ -291,9 +323,9 @@ export function AgendaPage() {
                 (espaco.dias || [])[0];
               const slots = dia?.slots || [];
               const slotsLivres = slots.filter((s) => s.status === 'LIVRE');
-              const slotsIndisponiveis = slots.filter(
-                (s) => s.status === 'OCUPADO' || s.status === 'BLOQUEADO'
-              );
+              // #34: OCUPADO (reserva) e BLOQUEADO (manutenção) são exibidos separados
+              const slotsOcupados = slots.filter((s) => s.status === 'OCUPADO');
+              const slotsBloqueados = slots.filter((s) => s.status === 'BLOQUEADO');
 
               return (
                 <div key={espaco.espacoId} style={estilos.spaceCard}>
@@ -339,10 +371,16 @@ export function AgendaPage() {
                       )}
                     </div>
 
-                    {slotsIndisponiveis.length > 0 && (
+                    {slotsOcupados.length > 0 && (
                       <p style={{ fontSize: '0.875rem', marginTop: '0.75rem', color: '#ef4444' }}>
-                        <strong>Horários ocupados/bloqueados:</strong>{' '}
-                        {slotsIndisponiveis.map((s) => `${s.horarioInicio}-${s.horarioFim}`).join(', ')}
+                        <strong>Horários ocupados:</strong>{' '}
+                        {slotsOcupados.map((s) => `${s.horarioInicio}-${s.horarioFim}`).join(', ')}
+                      </p>
+                    )}
+                    {slotsBloqueados.length > 0 && (
+                      <p style={{ fontSize: '0.875rem', marginTop: '0.75rem', color: '#f59e0b' }}>
+                        <strong>Horários bloqueados (manutenção):</strong>{' '}
+                        {slotsBloqueados.map((s) => `${s.horarioInicio}-${s.horarioFim}`).join(', ')}
                       </p>
                     )}
                   </div>
