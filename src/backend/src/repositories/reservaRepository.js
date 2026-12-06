@@ -1,12 +1,12 @@
-'use strict';
+﻿'use strict';
 
 const crypto = require('node:crypto');
 
 /**
- * Repositório Transacional de Reservas do UNISpace.
- * Suporta execução atômica (tudo-ou-nada) com serialização por espaço (mutex/FOR UPDATE)
- * para garantir a regra RN-10 (duas solicitações simultâneas para o mesmo horário
- * nunca são ambas confirmadas) e rollback integral em caso de falha.
+ * RepositÃ³rio Transacional de Reservas do UNISpace.
+ * Suporta execuÃ§Ã£o atÃ´mica (tudo-ou-nada) com serializaÃ§Ã£o por espaÃ§o (mutex/FOR UPDATE)
+ * para garantir a regra RN-10 (duas solicitaÃ§Ãµes simultÃ¢neas para o mesmo horÃ¡rio
+ * nunca sÃ£o ambas confirmadas) e rollback integral em caso de falha.
  */
 class ReservaRepository {
   constructor(dadosIniciais = {}) {
@@ -15,7 +15,7 @@ class ReservaRepository {
     this.reservas = new Map();
     this.bloqueios = [];
     this.auditoria = [];
-    this.notificacoes = []; // fila de notificações disparadas por transações (efeito colateral fire-and-forget)
+    this.notificacoes = []; // fila de notificaÃ§Ãµes disparadas por transaÃ§Ãµes (efeito colateral fire-and-forget)
     this._locksPorEspaco = new Map();
     this._falharNaAuditoriaParaTeste = false;
 
@@ -32,8 +32,8 @@ class ReservaRepository {
     for (const reserva of reservas) {
       this.reservas.set(reserva.id, { ...reserva });
     }
-    // #42: bloqueio sem horário explícito cobre o expediente completo do campus
-    // (07:00–22:00, igual ao schema SQL `horario_inicio/horario_fim NOT NULL`),
+    // #42: bloqueio sem horÃ¡rio explÃ­cito cobre o expediente completo do campus
+    // (07:00â€“22:00, igual ao schema SQL `horario_inicio/horario_fim NOT NULL`),
     // nunca deve gerar FORMATO_HORARIO_INVALIDO ao cruzar com reservas.
     this.bloqueios = bloqueios.map((b) => ({
       horarioInicio: '07:00',
@@ -48,7 +48,7 @@ class ReservaRepository {
 
   /**
    * Adquire trava exclusiva (equivalente ao SELECT ... FOR UPDATE no PostgreSQL)
-   * sobre o espaço físico para serializar requisições concorrentes (RN-10).
+   * sobre o espaÃ§o fÃ­sico para serializar requisiÃ§Ãµes concorrentes (RN-10).
    */
   async _adquirirLockEspaco(espacoId) {
     while (this._locksPorEspaco.get(espacoId)) {
@@ -66,9 +66,9 @@ class ReservaRepository {
   }
 
   /**
-   * Executa um bloco transacional atômico (ACID) com snapshot de rollback.
-   * Se qualquer operação falhar dentro do callback, o estado do banco retorna
-   * exatamente ao estado anterior ao início da transação.
+   * Executa um bloco transacional atÃ´mico (ACID) com snapshot de rollback.
+   * Se qualquer operaÃ§Ã£o falhar dentro do callback, o estado do banco retorna
+   * exatamente ao estado anterior ao inÃ­cio da transaÃ§Ã£o.
    */
   async executarEmTransacaoAtomica(espacoId, operacaoTransacional) {
     const liberarLock = await this._adquirirLockEspaco(espacoId);
@@ -83,7 +83,7 @@ class ReservaRepository {
       const resultado = await operacaoTransacional({
         buscarEspacoPorId: (id) => this.buscarEspacoPorId(id),
         buscarUsuarioPorId: (id) => this.usuarios.get(id) || null,
-        // T9.1: consultas de reserva dentro da transação (leitura consistente com o snapshot)
+        // T9.1: consultas de reserva dentro da transaÃ§Ã£o (leitura consistente com o snapshot)
         buscarReservaPorId: (id) => this.reservas.get(id) || null,
         atualizarStatusReserva: (id, alteracoes) => {
           const reserva = this.reservas.get(id);
@@ -124,7 +124,7 @@ class ReservaRepository {
             finalidade: dadosReserva.finalidade,
             ipSolicitante: dadosReserva.ipSolicitante,
             // T9.1: reserva especial pode nascer com status PENDENTE_APROVACAO;
-            // o default mantém o comportamento atual (CONFIRMADA) da T6.2.
+            // o default mantÃ©m o comportamento atual (CONFIRMADA) da T6.2.
             status: dadosReserva.status ?? 'CONFIRMADA',
             contabilizaCota: dadosReserva.contabilizaCota ?? true,
             criadoEm: new Date().toISOString()
@@ -158,7 +158,7 @@ class ReservaRepository {
   }
 
   /**
-   * Busca um espaço pelo ID (fora de transação; leitura para consulta de disponibilidade).
+   * Busca um espaÃ§o pelo ID (fora de transaÃ§Ã£o; leitura para consulta de disponibilidade).
    * @param {string} id
    * @returns {object|null}
    */
@@ -168,7 +168,7 @@ class ReservaRepository {
   }
 
   /**
-   * Lista os espaços ativos do catálogo (RN-12).
+   * Lista os espaÃ§os ativos do catÃ¡logo (RN-12).
    * @returns {Array<object>}
    */
   listarEspacosAtivos() {
@@ -176,7 +176,7 @@ class ReservaRepository {
   }
 
   /**
-   * Lista as reservas CONFIRMADAS de um espaço em uma data (RN-01).
+   * Lista as reservas CONFIRMADAS de um espaÃ§o em uma data (RN-01).
    * @param {string} espacoId
    * @param {string} data - Formato 'YYYY-MM-DD'
    * @returns {Array<object>}
@@ -207,7 +207,7 @@ class ReservaRepository {
   }
 
   /**
-   * Busca uma reserva pelo ID (fora de transação; uso em validações prévias e testes).
+   * Busca uma reserva pelo ID (fora de transaÃ§Ã£o; uso em validaÃ§Ãµes prÃ©vias e testes).
    * @param {string} id
    * @returns {object|null}
    */
@@ -217,7 +217,7 @@ class ReservaRepository {
   }
 
   /**
-   * Lista reservas com status PENDENTE_APROVACAO (fila do administrador — suporte ao T9.2).
+   * Lista reservas com status PENDENTE_APROVACAO (fila do administrador â€” suporte ao T9.2).
    * @returns {Array<object>}
    */
   listarReservasPendentesAprovacao() {
@@ -227,7 +227,7 @@ class ReservaRepository {
   }
 
   /**
-   * Lista as reservas CONFIRMADAS de um usuário específico (fuera de transação;
+   * Lista as reservas CONFIRMADAS de um usuÃ¡rio especÃ­fico (fuera de transaÃ§Ã£o;
    * usado para consultas de cota/saldo).
    * @param {string} usuarioId
    * @returns {Array<object>}
@@ -241,8 +241,8 @@ class ReservaRepository {
 
   /**
    * Reservas que contabilizam na cota (RN-03/RN-05): CONFIRMADA, CONCLUIDA ou
-   * CANCELADA_USUARIO tardia (< 2h) com contabilizaCota = true. É a mesma
-   * seleção usada por `criarReservaAtomica` dentro da transação, para que
+   * CANCELADA_USUARIO tardia (< 2h) com contabilizaCota = true. Ã‰ a mesma
+   * seleÃ§Ã£o usada por `criarReservaAtomica` dentro da transaÃ§Ã£o, para que
    * GET /api/v1/cota/saldo (#58) reflita a regra que efetivamente bloqueia.
    * @param {string} usuarioId
    * @returns {Array<object>}
@@ -259,19 +259,22 @@ class ReservaRepository {
   }
 
   /**
-   * Reservas de um usuário (para GET /api/v1/reservas — T7.2 "Minhas reservas").
+   * Reservas de um usuÃ¡rio (para GET /api/v1/reservas â€” T7.2 "Minhas reservas").
    * @param {string} usuarioId
-   * @param {string[]} [statuses] - padrão: ativas (CONFIRMADA, PENDENTE_APROVACAO)
-   * @returns {Array<object>} ordenadas por data e horário de início
+   * @param {string[]} [statuses] - padrÃ£o: ativas (CONFIRMADA, PENDENTE_APROVACAO)
+   * @returns {Array<object>} ordenadas por data e horÃ¡rio de inÃ­cio
    */
   listarReservasPorUsuario(
     usuarioId,
-    statuses = ['CONFIRMADA', 'PENDENTE_APROVACAO']
+    statuses = ['CONFIRMADA', 'PENDENTE_APROVACAO'],
+    historico = false
   ) {
+    const filtrarPorStatus = !historico;
     return Array.from(this.reservas.values())
       .filter(
         (reserva) =>
-          reserva.usuarioId === usuarioId && statuses.includes(reserva.status)
+          reserva.usuarioId === usuarioId &&
+          (filtrarPorStatus ? statuses.includes(reserva.status) : true)
       )
       .sort((a, b) =>
         `${a.data}T${a.horarioInicio}`.localeCompare(`${b.data}T${b.horarioInicio}`)
@@ -279,8 +282,8 @@ class ReservaRepository {
   }
 
   /**
-   * Reservas ativas de um espaço num período (candidatas ao cancelamento
-   * automático quando um bloqueio é criado/ampliado — #42/#44, RN-06/RN-07).
+   * Reservas ativas de um espaÃ§o num perÃ­odo (candidatas ao cancelamento
+   * automÃ¡tico quando um bloqueio Ã© criado/ampliado â€” #42/#44, RN-06/RN-07).
    * @param {string} espacoId
    * @param {string} dataInicio - 'YYYY-MM-DD'
    * @param {string} dataFim - 'YYYY-MM-DD'
@@ -297,7 +300,7 @@ class ReservaRepository {
   }
 
   /**
-   * Registra um evento de auditoria fora de transação (RN-13), ex.: criação
+   * Registra um evento de auditoria fora de transaÃ§Ã£o (RN-13), ex.: criaÃ§Ã£o
    * de bloqueio e seu cancelamento em cascata de reservas afetadas.
    * @param {object} dados - { reservaId, bloqueioId?, usuarioId, acao, statusAnterior, statusNovo, ipSolicitante, detalhes }
    * @returns {object}
@@ -315,8 +318,8 @@ class ReservaRepository {
   }
 
   /**
-   * Registra uma notificação na fila em memória (efeito colateral fire-and-forget;
-   * não entra no rollback de reservas/auditoria).
+   * Registra uma notificaÃ§Ã£o na fila em memÃ³ria (efeito colateral fire-and-forget;
+   * nÃ£o entra no rollback de reservas/auditoria).
    * @param {object} notificacao
    * @returns {object}
    */
@@ -326,8 +329,8 @@ class ReservaRepository {
   }
 
   /**
-   * Lista as notificações registradas na fila (para API de avisos a afetados).
-   * Retém todas as notificações disparadas por transações atômicas (fire-and-forget).
+   * Lista as notificaÃ§Ãµes registradas na fila (para API de avisos a afetados).
+   * RetÃ©m todas as notificaÃ§Ãµes disparadas por transaÃ§Ãµes atÃ´micas (fire-and-forget).
    * @returns {Array<object>}
    */
   listarAvisos() {
@@ -337,7 +340,7 @@ class ReservaRepository {
   /**
    * Atualiza o status e campos relacionados de uma reserva existente.
    * Destinado a ser chamado dentro de `executarEmTransacaoAtomica`; use
-   * `tx.atualizarStatusReserva` para consistência com o snapshot/rollback.
+   * `tx.atualizarStatusReserva` para consistÃªncia com o snapshot/rollback.
    * @param {string} id
    * @param {object} alteracoes - ex.: { status, motivoCancelamento, canceladaEm }
    * @returns {object|null}
@@ -359,9 +362,9 @@ class ReservaRepository {
   }
 
   /**
-   * Cria um novo bloqueio de manutenção.
-   * #42: `horarioInicio`/`horarioFim` são opcionais; sem eles, o bloqueio
-   * cobre todo o expediente (07:00–22:00), como no schema SQL (NOT NULL).
+   * Cria um novo bloqueio de manutenÃ§Ã£o.
+   * #42: `horarioInicio`/`horarioFim` sÃ£o opcionais; sem eles, o bloqueio
+   * cobre todo o expediente (07:00â€“22:00), como no schema SQL (NOT NULL).
    * @param {object} dados - { espacoId, dataInicio, dataFim, [horarioInicio, horarioFim,] motivo, [administradorId] }
    * @returns {object} O bloqueio criado
    */
@@ -374,7 +377,7 @@ class ReservaRepository {
       dataFim: dados.dataFim,
       horarioInicio: dados.horarioInicio || '07:00',
       horarioFim: dados.horarioFim || '22:00',
-      motivo: dados.motivo || 'Bloqueio de manutenção',
+      motivo: dados.motivo || 'Bloqueio de manutenÃ§Ã£o',
       status: 'ATIVO',
       criadoEm: new Date().toISOString()
     };
@@ -392,7 +395,7 @@ class ReservaRepository {
   atualizarBloqueio(id, dados) {
     const bloqueio = this.bloqueios.find((b) => b.id === id);
     if (!bloqueio) return null;
-    // #42: permitir ampliar o período/horário (a rota dispara o cancelamento
+    // #42: permitir ampliar o perÃ­odo/horÃ¡rio (a rota dispara o cancelamento
     // em cascata das reservas que passarem a ser atingidas).
     if (dados.dataInicio) bloqueio.dataInicio = dados.dataInicio;
     bloqueio.dataFim = dados.dataFim || bloqueio.dataFim;
@@ -417,3 +420,4 @@ class ReservaRepository {
 }
 
 module.exports = { ReservaRepository };
+

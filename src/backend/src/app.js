@@ -730,6 +730,8 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
 
     // T7.2: GET /api/v1/reservas — reservas ativas do usuário autenticado
     // ("Minhas reservas"); sem isto a tela só funcionava com dados simulados.
+    // T7.3: historico=true retorna todas as reservas (incluindo canceladas/rejeitadas)
+    // com filtro opcional por período (desde/hasta).
     if (req.method === 'GET' && urlObj.pathname === '/api/v1/reservas') {
       (async () => {
         identificarUsuarioOpcional(req);
@@ -742,18 +744,30 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           });
         }
 
+        const historico = urlObj.searchParams.get('historico') === 'true';
         const statusParam = urlObj.searchParams.get('status');
         const statuses = statusParam
           ? statusParam.split(',').map((s) => s.trim()).filter(Boolean)
           : undefined;
+        const desde = urlObj.searchParams.get('desde') || undefined;
+        const hasta = urlObj.searchParams.get('hasta') || undefined;
         const reservas = repository
-          .listarReservasPorUsuario(req.usuario.id, statuses)
+          .listarReservasPorUsuario(req.usuario.id, statuses, historico)
           .map((r) => ({
             ...r,
             espacoNome: repository.buscarEspacoPorId(r.espacoId)?.nome || r.espacoId
           }));
 
-        return enviarJson(res, 200, { sucesso: true, dados: reservas });
+        // Aplicar filtro de período no cliente (frontend já faz isso),
+        // mas também podemos filtrar aqui para consistência
+        const filtradas = historico
+          ? reservas.filter((r) => {
+              const iso = r.data.slice(0, 10);
+              return (!desde || iso >= desde) && (!hasta || iso <= hasta);
+            })
+          : reservas;
+
+        return enviarJson(res, 200, { sucesso: true, dados: filtradas });
       })();
       return;
     }
