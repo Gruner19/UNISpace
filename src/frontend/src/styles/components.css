@@ -232,10 +232,20 @@
   color: #FECACA;
 }
 
+.alert--success {
+  background-color: var(--color-success-bg, #064E3B);
+  border: 1px solid var(--color-success-border, #065F46);
+  color: #A7F3D0;
+}
+
 .alert__icon {
   flex-shrink: 0;
   margin-top: 0.125rem;
   color: var(--color-error);
+}
+
+.alert--success .alert__icon {
+  color: #34D399;
 }
 
 .alert__content {
@@ -250,10 +260,18 @@
   font-size: 0.875rem;
 }
 
+.alert--success .alert__title {
+  color: #6EE7B7;
+}
+
 .alert__message {
   line-height: 1.45;
   color: #FECACA;
   font-size: 0.84375rem;
+}
+
+.alert--success .alert__message {
+  color: #A7F3D0;
 }
 
 /* ---------- Checkbox Moderno ---------- */

@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { registrar, validarEmailInstitucional, validarSenha } from '../../services/authService';
 import { FormField } from '../../components/common/FormField';
 import { AlertErro } from '../../components/common/AlertErro';
+import { AlertSucesso } from '../../components/common/AlertSucesso';
 
 function IconeUsuario() {
   return (
@@ -57,6 +58,7 @@ export function RegisterForm() {
   const [tocados, setTocados] = useState({ nome: false, email: false, senha: false });
   const [carregando, setCarregando] = useState(false);
   const [erroGlobal, setErroGlobal] = useState('');
+  const [sucesso, setSucesso] = useState('');
 
   const validarCampo = useCallback((nome, valor) => {
     if (nome === 'nome') {
@@ -111,8 +113,8 @@ export function RegisterForm() {
     setCarregando(true);
     try {
       await registrar(campos.nome, campos.email, campos.senha);
-      alert('Conta criada com sucesso! Faça login para continuar.');
-      navigate('/login');
+      setSucesso('Conta criada com sucesso! Faça login para continuar.');
+      setTimeout(() => navigate('/login'), 1500);
     } catch (err) {
       setErroGlobal(err.message || 'Erro ao realizar cadastro.');
     } finally {
@@ -123,6 +125,7 @@ export function RegisterForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="login-form">
       {erroGlobal && <AlertErro titulo="Falha no cadastro" mensagem={erroGlobal} />}
+      {sucesso && <AlertSucesso titulo="Sucesso" mensagem={sucesso} />}
 
       <div className="login-form__fields">
         <FormField
