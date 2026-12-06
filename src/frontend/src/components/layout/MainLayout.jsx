@@ -125,6 +125,7 @@ function MainLayout({ children }) {
   // Links adicionais para administradores
   const adminNavLinks = [
     { path: '/admin/espacos', label: '⚙️ Admin Espaços', exact: false },
+    { path: '/admin/aprovacoes', label: '✅ Aprovações', exact: false },
   ];
 
   return (

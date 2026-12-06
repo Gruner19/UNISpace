@@ -600,6 +600,34 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       return;
     }
 
+    // T9.2: GET /api/v1/reservas/pendentes — fila de reservas com status PENDENTE_APROVACAO (apenas administrador)
+    if (req.method === 'GET' && urlObj.pathname === '/api/v1/reservas/pendentes') {
+      (async () => {
+        identificarUsuarioOpcional(req);
+        popularUsuarioPorCabecalhosDev(req);
+
+        if (!autorizarPerfil('ADMINISTRADOR')(req, res)) return;
+
+        const pendentes = repository.listarReservasPendentesAprovacao().map((r) => {
+          const espaco = repository.buscarEspacoPorId(r.espacoId);
+          const solicitante = repository.usuarios.get(r.usuarioId);
+          return {
+            ...r,
+            espacoNome: espaco?.nome || r.espacoId,
+            espacoTipo: espaco?.tipo || null,
+            solicitanteNome: solicitante?.nome || r.usuarioId,
+            solicitanteEmail: solicitante?.emailInstitucional || null
+          };
+        });
+
+        return enviarJson(res, 200, {
+          sucesso: true,
+          dados: pendentes
+        });
+      })();
+      return;
+    }
+
     // T9.1: POST /api/v1/reservas/:reservaId/aprovar  |  POST /api/v1/reservas/:reservaId/rejeitar  (apenas administrador)
     const mAprovacao = req.url.match(/^\/api\/v1\/reservas\/([^\/]+)\/(aprovar|rejeitar)$/);
     if (req.method === 'POST' && mAprovacao) {
