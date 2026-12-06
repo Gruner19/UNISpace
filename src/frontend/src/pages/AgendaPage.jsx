@@ -139,10 +139,10 @@ export function AgendaPage() {
     setFormReserva({ inicio: '08:00', fim: '10:00', participantes: 1, finalidade: '' });
   };
 
-  const fecharReserva = () => {
+  const fecharReserva = useCallback(() => {
     if (reservando) return;
     setEspacoSelecionado(null);
-  };
+  }, [reservando]);
 
   const handleConfirmarReserva = async () => {
     if (!espacoSelecionado) return;

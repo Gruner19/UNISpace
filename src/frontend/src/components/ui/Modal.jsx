@@ -2,7 +2,7 @@
  * Modal.jsx — Modal estilo Mockup
  * Overlay, cierre por Escape/overlay, foco trap y accesibilidad.
  */
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 const SIZE_STYLES = {
@@ -26,6 +26,8 @@ export function Modal({
 }) {
   const modalRef = useRef(null);
   const previousActiveElement = useRef(null);
+  const handleKeyDownRef = useRef(null);
+  const trapFocusRef = useRef(null);
 
   const handleKeyDown = useCallback((e) => {
     if (!closeOnEscape || e.key !== 'Escape') return;
@@ -55,23 +57,38 @@ export function Modal({
     }
   }, []);
 
+  // Keep refs updated without re-triggering effects
+  useLayoutEffect(() => {
+    handleKeyDownRef.current = handleKeyDown;
+    trapFocusRef.current = trapFocus;
+  }, [handleKeyDown, trapFocus]);
+
+  // Wrapper handlers that use refs (stable identity)
+  const stableKeyDown = useCallback((e) => {
+    handleKeyDownRef.current?.(e);
+  }, []);
+
+  const stableTrapFocus = useCallback((e) => {
+    trapFocusRef.current?.(e);
+  }, []);
+
   useEffect(() => {
     if (isOpen) {
       previousActiveElement.current = document.activeElement;
       document.body.style.overflow = 'hidden';
-      document.addEventListener('keydown', handleKeyDown);
-      document.addEventListener('keydown', trapFocus);
+      document.addEventListener('keydown', stableKeyDown);
+      document.addEventListener('keydown', stableTrapFocus);
       const t = setTimeout(() => modalRef.current?.focus(), 0);
       return () => {
         clearTimeout(t);
         document.body.style.overflow = '';
-        document.removeEventListener('keydown', handleKeyDown);
-        document.removeEventListener('keydown', trapFocus);
+        document.removeEventListener('keydown', stableKeyDown);
+        document.removeEventListener('keydown', stableTrapFocus);
         if (previousActiveElement.current) previousActiveElement.current.focus();
       };
     }
     return undefined;
-  }, [isOpen, handleKeyDown, trapFocus]);
+  }, [isOpen, stableKeyDown, stableTrapFocus]);
 
   if (!isOpen) return null;
 
