@@ -69,6 +69,58 @@ export async function getMinhasReservas() {
 }
 
 /**
+ * Cria uma nova reserva (T6.3).
+ *
+ * @param {Object} dados
+ * @param {string} dados.espacoId
+ * @param {string} dados.data - YYYY-MM-DD
+ * @param {string} dados.horarioInicio - HH:MM
+ * @param {string} dados.horarioFim - HH:MM
+ * @param {number} [dados.numeroParticipantes]
+ * @param {string} [dados.finalidade]
+ * @returns {Promise<Object>} Reserva criada
+ */
+export async function criarReserva(dados) {
+  const token = localStorage.getItem('unispace_token');
+
+  if (!token) {
+    throw new Error('É necessário estar autenticado para reservar.');
+  }
+
+  // Modo backend real
+  if (import.meta.env.VITE_USE_REAL_AUTH === 'true') {
+    const resposta = await fetch(`${API_BASE}/reservas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(dados),
+    });
+
+    const json = await resposta.json().catch(() => ({}));
+    if (!resposta.ok || !json.sucesso) {
+      throw new Error(json?.erro?.mensagem || json?.mensagem || 'Não foi possível criar a reserva.');
+    }
+    return json.dados;
+  }
+
+  // Modo simulado
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  return {
+    id: `res-${Math.random().toString(36).slice(2, 10)}`,
+    codigoConfirmacao: `CONF-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    espacoId: dados.espacoId,
+    data: dados.data,
+    horarioInicio: dados.horarioInicio,
+    horarioFim: dados.horarioFim,
+    numeroParticipantes: dados.numeroParticipantes || 1,
+    finalidade: dados.finalidade || '',
+    status: 'CONFIRMADA',
+  };
+}
+
+/**
  * Cancela uma reserva do usuário.
  * @param {string} reservaId - ID da reserva a ser cancelada
  * @returns {Promise<Object>} Resultado do cancelamento

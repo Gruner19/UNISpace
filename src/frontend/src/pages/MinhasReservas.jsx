@@ -1,271 +1,167 @@
 /**
- * MinhasReservas.jsx — Tela "Minhas Reservas" (T7.2)
+ * MinhasReservas.jsx — "Minhas reservas" (T7.2)
  *
- * Exibe a listagem das reservas ativas do usuário com opção de cancelamento.
- * Possui modal de confirmação ao clicar em "Cancelar Reserva".
- * Atualiza a lista após o cancelamento bem-sucedido.
- *
- * Histórias: HU-05 · RN-05, RN-11
+ * Tabla de reservas activas con opción de cancelar (modal de confirmación).
+ * Diseño Mockup: encabezado + tabla con estados.
  */
-
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
 import { cancelarReserva, getMinhasReservas } from '../services/reservationService';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { Modal } from '../components/ui/Modal';
+import { EmptyState } from '../components/ui/EmptyState';
 
-const styles = {
-  title: {
-    fontSize: '1.875rem',
-    fontWeight: 800,
-    color: 'var(--color-text-primary)',
-    marginBottom: '0.5rem',
-  },
-  subtitle: {
-    color: 'var(--color-text-secondary)',
-    marginBottom: '2rem',
-  },
-  emptyState: {
-    textAlign: 'center',
-    padding: '3rem 1rem',
-    color: 'var(--color-text-secondary)',
-  },
-  reservationCard: {
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.75rem',
-    padding: '1.5rem',
-    marginBottom: '1rem',
-  },
-  reservationInfo: {
-    marginBottom: '1rem',
-  },
-  reservationDetails: {
-    fontSize: '0.875rem',
-    color: 'var(--color-text-secondary)',
-    marginBottom: '0.5rem',
-  },
-  codeBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    padding: '0.25rem 0.75rem',
-    backgroundColor: 'var(--color-success-bg)',
-    color: 'var(--color-success)',
-    border: '1px solid #6ee7b7',
-    borderRadius: '9999px',
-    fontSize: '0.75rem',
-    fontWeight: 600,
-    marginTop: '0.5rem',
-  },
-  cancelButton: {
-    width: '100%',
-    marginTop: '0.5rem',
-  },
-  modalOverlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1000,
-  },
-  modalContent: {
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.75rem',
-    padding: '2rem',
-    width: '90%',
-    maxWidth: '400px',
-    textAlign: 'center',
-    position: 'relative',
-  },
-  modalTitle: {
-    fontSize: '1.25rem',
-    fontWeight: 700,
-    color: 'var(--color-text-primary)',
-    marginBottom: '1rem',
-  },
-  modalMessage: {
-    color: 'var(--color-text-secondary)',
-    marginBottom: '2rem',
-    fontSize: '0.875rem',
-  },
-  modalActions: {
-    display: 'flex',
-    gap: '1rem',
-    justifyContent: 'flex-end',
-  },
-  button: {
-    padding: '0.375rem 0.875rem',
-    borderRadius: '0.375rem',
-    fontSize: '0.875rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-    border: 'none',
-    fontFamily: 'inherit',
-  },
-  buttonPrimary: {
-    backgroundColor: 'var(--color-primary)',
-    color: '#fff',
-  },
-  buttonDanger: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    color: '#ef4444',
-    border: '1px solid #ef4444',
-  },
-  buttonSecondary: {
-    backgroundColor: 'var(--color-3)',
-    color: 'var(--color-text-primary)',
-    border: '1px solid var(--color-1)',
-  },
+const STATUS_MAP = {
+  CONFIRMADA: { label: 'Confirmada', variant: 'success' },
+  confirmada: { label: 'Confirmada', variant: 'success' },
+  PENDENTE_APROVACAO: { label: 'Pendiente de aprobación', variant: 'warning' },
+  pendente: { label: 'Pendiente de aprobación', variant: 'warning' },
+  CANCELADA_BLOQUEIO: { label: 'Cancelada por bloqueo', variant: 'error' },
+  CANCELADA_ADMIN: { label: 'Cancelada por el administrador', variant: 'error' },
+  CANCELADA_USUARIO: { label: 'Cancelada', variant: 'error' },
+  cancelada: { label: 'Cancelada', variant: 'error' },
 };
-/**
- * MinhasReservas — Componente da tela Minhas Reservas
- */
+
+function statusInfo(status) {
+  return STATUS_MAP[status] || { label: status || '—', variant: 'neutral' };
+}
+
 export function MinhasReservas() {
   const { usuario } = useAuth();
-  const navigate = useNavigate();
   const [reservas, setReservas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [abrirModal, setAbrirModal] = useState(false);
   const [reservaParaCancelar, setReservaParaCancelar] = useState(null);
+  const [feedback, setFeedback] = useState({ tipo: '', texto: '' });
+  const [cancelando, setCancelando] = useState(false);
 
-  // Carregar reservas ao montar o componente
+  const carregarReservas = useCallback(async () => {
+    setCarregando(true);
+    try {
+      const reservasUsuario = await getMinhasReservas();
+      setReservas(reservasUsuario);
+    } catch (erro) {
+      setFeedback({ tipo: 'erro', texto: erro.message || 'Erro ao carregar reservas.' });
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+
   useEffect(() => {
-    async function carregarReservas() {
-      setCarregando(true);
-      try {
-        const reservasUsuario = await getMinhasReservas();
-        setReservas(reservasUsuario);
-      } catch (erro) {
-        console.error('Erro ao carregar reservas:', erro);
-      } finally {
-        setCarregando(false);
-      }
-    }
+    if (usuario) carregarReservas();
+  }, [usuario, carregarReservas]);
 
-    if (usuario) {
-      carregarReservas();
-    }
-  }, [usuario]);
-
-  const handleCancelar = async (reservaId) => {
-    setReservaParaCancelar(reservaId);
+  const handleCancelar = (reserva) => {
+    setReservaParaCancelar(reserva);
     setAbrirModal(true);
   };
 
   const confirmarCancelamento = async () => {
     if (!reservaParaCancelar) return;
-
-    const reservaId = reservaParaCancelar;
+    setCancelando(true);
     try {
-      const resultado = await cancelarReserva(reservaId);
-      console.log(resultado);
-
-      // Só remove da lista DEPOIS do cancelamento confirmado pelo backend
-      // (antes, um useEffect removia o item ao abrir o modal, mesmo cancelando a ação)
-      setReservas((prevReservas) => prevReservas.filter((res) => res.id !== reservaId));
+      const resultado = await cancelarReserva(reservaParaCancelar.id);
+      setReservas((prev) => prev.filter((res) => res.id !== reservaParaCancelar.id));
       setAbrirModal(false);
-      setReservaParaCancelar(null);
-
-      // Exibir sucesso
-      window.alert(resultado.mensagem || 'Reserva cancelada com sucesso.');
+      setFeedback({ tipo: 'sucesso', texto: resultado?.mensagem || 'Reserva cancelada com sucesso.' });
     } catch (erro) {
-      console.error('Erro ao cancelar reserva:', erro);
-      window.alert(
-        erro.message || 'Erro ao cancelar reserva. Tente novamente.'
-      );
+      setFeedback({ tipo: 'erro', texto: erro.message || 'Erro ao cancelar reserva. Tente novamente.' });
     } finally {
+      setCancelando(false);
       setReservaParaCancelar(null);
     }
   };
 
-  const cancelarModal = () => {
-    setAbrirModal(false);
-    setReservaParaCancelar(null);
-  };
-
-  if (!usuario) {
-    return null;
-  }
+  if (!usuario) return null;
 
   return (
     <>
-      <h1 style={styles.title}>Minhas Reservas</h1>
-      <p style={styles.subtitle}>
-        Confira suas reservas ativas e gerencie seus horários
-      </p>
+      <PageHeader
+        title="Minhas reservas"
+        subtitle="Reservas activas. Puede cancelar con al menos 2 horas de anticipación."
+      />
+
+      {feedback.texto && (
+        <div
+          role={feedback.tipo === 'erro' ? 'alert' : 'status'}
+          style={{
+            marginBottom: 'var(--space-4)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'var(--radius-md)',
+            fontSize: 'var(--font-size-sm)',
+            background: feedback.tipo === 'erro' ? 'var(--color-error-bg)' : 'var(--color-success-bg)',
+            border: `1px solid ${feedback.tipo === 'erro' ? 'var(--color-error-border)' : 'var(--color-success-border)'}`,
+            color: feedback.tipo === 'erro' ? 'var(--color-error)' : 'var(--color-success)',
+          }}
+        >
+          {feedback.texto}
+        </div>
+      )}
 
       {carregando ? (
-        <p>Carregando reservas...</p>
+        <p style={{ color: 'var(--color-text-secondary)' }}>Carregando reservas…</p>
       ) : reservas.length === 0 ? (
-        <div style={styles.emptyState}>
-          <p>Não há reservas ativas no momento.</p>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)' }}>
+          <EmptyState icon="📋" title="Sin reservas activas" message="No hay reservas activas en este momento." />
         </div>
       ) : (
-          <div style={styles.reservationsList}>
-            {reservas.map((reserva) => (
-              <div
-                key={reserva.id}
-                style={styles.reservationCard}
-              >
-                <div style={styles.reservationInfo}>
-                  <div style={styles.reservationDetails}>
-                    <strong>Espaço:</strong> {reserva.espacoNome || reserva.espace || reserva.espacoId}
-                  </div>
-                  <div style={styles.reservationDetails}>
-                    <strong>Data:</strong> {reserva.data}
-                  </div>
-                  <div style={styles.reservationDetails}>
-                    <strong>Horário:</strong> {reserva.horarioInicio} - {reserva.horarioFim}
-                  </div>
-                </div>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-sm)' }}>
+            <thead>
+              <tr style={{ color: 'var(--color-text-muted)', borderBottom: '1px solid var(--color-border)' }}>
+                <th style={{ padding: '14px 20px', fontWeight: 500, textAlign: 'left' }}>Ambiente</th>
+                <th style={{ padding: '14px 20px', fontWeight: 500, textAlign: 'left' }}>Fecha</th>
+                <th style={{ padding: '14px 20px', fontWeight: 500, textAlign: 'left' }}>Horario</th>
+                <th style={{ padding: '14px 20px', fontWeight: 500, textAlign: 'left' }}>Estado</th>
+                <th style={{ padding: '14px 20px', fontWeight: 500, textAlign: 'right' }} aria-label="Acciones"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {reservas.map((reserva) => {
+                const info = statusInfo(reserva.status);
+                return (
+                  <tr key={reserva.id} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
+                    <td style={{ padding: '16px 20px', fontWeight: 500 }}>
+                      {reserva.espacoNome || reserva.espace || reserva.espacoId}
+                    </td>
+                    <td style={{ padding: '16px 20px' }}>{reserva.data}</td>
+                    <td style={{ padding: '16px 20px' }}>{reserva.horarioInicio} – {reserva.horarioFim}</td>
+                    <td style={{ padding: '16px 20px' }}><Badge variant={info.variant}>{info.label}</Badge></td>
+                    <td style={{ padding: '16px 20px', textAlign: 'right' }}>
+                      <Button variant="secondary" size="sm" onClick={() => handleCancelar(reserva)}>
+                        Cancelar
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-                <div style={styles.codeBadge}>
-                  Código: {reserva.codigoConfirmacao}
-                </div>
-
-                <button
-                  style={styles.cancelButton}
-                  onClick={() => handleCancelar(reserva.id)}
-                >
-                  Cancelar Reserva
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Modal de confirmação de cancelamento */}
-        {abrirModal && (
-          <div style={styles.modalOverlay}>
-            <div style={styles.modalContent}>
-              <h3 style={styles.modalTitle}>Confirmar Cancelamento</h3>
-              <p style={styles.modalMessage}>
-                Tem certeza que deseja cancelar esta reserva? O espaço será
-                liberado e as horas serão devolidas à sua cota semanal.
-              </p>
-              <div style={styles.modalActions}>
-                <button
-                  style={{ ...styles.button, ...styles.buttonSecondary }}
-                  onClick={cancelarModal}
-                >
-                  Cancelar
-                </button>
-                <button
-                  style={{ ...styles.button, ...styles.buttonDanger }}
-                  onClick={confirmarCancelamento}
-                >
-                  Confirmar
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+      <Modal
+        isOpen={abrirModal}
+        onClose={() => { if (!cancelando) { setAbrirModal(false); setReservaParaCancelar(null); } }}
+        title="Confirmar cancelación"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => { setAbrirModal(false); setReservaParaCancelar(null); }} disabled={cancelando}>
+              Volver
+            </Button>
+            <Button variant="danger" onClick={confirmarCancelamento} loading={cancelando}>
+              Confirmar
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', lineHeight: 1.6 }}>
+          ¿Desea cancelar esta reserva? El espacio será liberado y las horas serán devueltas a su cuota semanal.
+        </p>
+      </Modal>
     </>
   );
 }

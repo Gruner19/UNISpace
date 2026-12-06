@@ -1,14 +1,18 @@
 /**
- * HelpGuiaSistema.jsx — Tela de Ajuda e Guia do Sistema
+ * HelpGuiaSistema.jsx — Ajuda e Guia do Sistema
  *
- * Tela informativa que fornece suporte ao usuário com tutoriais,
- * perguntas frequentes e contatos de suporte.
- *
- * Endpoints consumidos: (apenas leitura, sem alteração de estado)
- * - GET /api/v1/sistema/info (opcional)
+ * Diseño Mockup: encabezado + grid de 5 passos + FAQ (accordion) e card de
+ * contato em duas colunas.
  */
-
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
+
+const cardStyle = {
+  border: '1px solid var(--color-border)',
+  borderRadius: 'var(--radius-lg)',
+  background: 'var(--color-surface)',
+  padding: 'var(--space-5)',
+};
 
 export function HelpGuiaSistema() {
   const { usuario } = useAuth();
@@ -60,70 +64,71 @@ export function HelpGuiaSistema() {
   ];
 
   return (
-    <div style={{ padding: '2rem', minHeight: '100vh' }}>
-      <div>
-        <div>
-          <div>
-            <h1 style={{ marginBottom: '1rem' }}>❓ UNISpace - Ajuda e Guia</h1>
-            <p style={{ marginBottom: '1.5rem' }}>
-              Suporte e orientação para aproveitar ao máximo o sistema UNISpace.
-            </p>
-          </div>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        title="Ajuda"
+        subtitle="Suporte e orientação para aproveitar ao máximo o sistema UNISpace."
+      />
 
-      {/* Seção: Tutoriais Passo a Passo */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ marginBottom: '0.5rem' }}>{usuario ? `Olá, ${usuario.nome}` : 'Olá!'}</h3>
+      {usuario?.nome && (
+        <p style={{ margin: '0 0 var(--space-6)', fontSize: 'var(--font-size-base)', fontWeight: 500 }}>
+          Olá, {usuario.nome}
+        </p>
+      )}
+
+      {/* Passo a passo */}
+      <section
+        aria-label="Tutoriais passo a passo"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}
+      >
         {tutorialSteps.map((step) => (
-          <div
-            key={step.titulo}
-            style={{
-              marginBottom: '1rem',
-              padding: '0.75rem',
-              backgroundColor: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: '0.375rem',
-            }}
-          >
-            <h4 style={{ marginBottom: '0.25rem' }}>{step.titulo}</h4>
-            <p>{step.descricao}</p>
-          </div>
+          <article key={step.titulo} style={{ ...cardStyle, padding: 'var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            <h3 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 600 }}>{step.titulo}</h3>
+            <p style={{ margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
+              {step.descricao}
+            </p>
+          </article>
         ))}
-      </div>
+      </section>
 
-      {/* Sección: FAQs */}
-      <div>
-        <h3 style={{ marginBottom: '0.5rem' }}>Perguntas Frequentes</h3>
-        {faqs.map((faq) => (
-          <div
-            key={faq.pergunta}
-            style={{
-              marginBottom: '0.75rem',
-              padding: '0.5rem',
-              borderBottom: '1px solid var(--color-border)',
-            }}
-          >
-            <strong>{faq.pergunta}</strong>
-            <p>{faq.resposta}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 'var(--space-6)', alignItems: 'start' }}>
+        {/* FAQ */}
+        <section style={{ ...cardStyle, padding: 'var(--space-6)' }} aria-labelledby="titulo-faq">
+          <h2 id="titulo-faq" style={{ margin: '0 0 var(--space-2)', fontSize: '1.0625rem', fontWeight: 600 }}>
+            Perguntas Frequentes
+          </h2>
+          {faqs.map((faq) => (
+            <details
+              key={faq.pergunta}
+              style={{ borderBottom: '1px solid var(--color-border-subtle)', padding: 'var(--space-4) 0' }}
+            >
+              <summary style={{ cursor: 'pointer', fontSize: '0.9375rem', fontWeight: 500 }}>
+                {faq.pergunta}
+              </summary>
+              <p style={{ margin: '10px 0 0', fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', lineHeight: 1.6 }}>
+                {faq.resposta}
+              </p>
+            </details>
+          ))}
+        </section>
+
+        {/* Contato */}
+        <section style={{ ...cardStyle, padding: 'var(--space-6)', display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }} aria-labelledby="titulo-contato">
+          <h2 id="titulo-contato" style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 600 }}>
+            Contato
+          </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 'var(--font-size-sm)' }}>
+            <span style={{ fontWeight: 500 }}>Administração UNISpace:</span>
+            <span style={{ color: 'var(--color-text-secondary)' }}>Email: adm@unispace.university</span>
+            <span style={{ color: 'var(--color-text-secondary)' }}>Horário de atendimento: Segunda a Sexta, 08h às 18h</span>
           </div>
-        ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 'var(--font-size-sm)', borderTop: '1px solid var(--color-border-subtle)', paddingTop: 'var(--space-5)' }}>
+            <span style={{ fontWeight: 500 }}>Sala de TI:</span>
+            <span style={{ color: 'var(--color-text-secondary)' }}>Email: ti@unispace.university</span>
+            <span style={{ color: 'var(--color-text-secondary)' }}>Resposta em até 24 horas úteis</span>
+          </div>
+        </section>
       </div>
-
-      {/* Sección: Contatos */}
-      <div style={{ marginTop: '1.5rem' }}>
-        <h3>Contato</h3>
-        <p>
-          <strong>Administração UNISpace:</strong><br />
-          Email: adm@unispace.university<br />
-          Horário de atendimento: Segunda a Sexta, 08h às 18h
-        </p>
-        <p>
-          <strong>Sala de TI:</strong><br />
-          Email: ti@unispace.university<br />
-          Respuesta en hasta 24 horas úteis
-        </p>
-      </div>
-    </div>
+    </>
   );
 }

@@ -1,16 +1,14 @@
-/** AdminEspacosPage.jsx — Painel administrativo de espaços e bloqueios de manutenção
+/**
+ * AdminEspacosPage.jsx — Panel administrativo de espacios y bloqueos
  *
- * Tela exclusiva para administradores com:
- * - Listagem de espaços (ativos/inativos e badge de manutenção ativa)
- * - Formulário de cadastro/edição de espaços
- * - Botão de desativar/ativar espaço (soft delete - RN-12)
- * - T8 (#9): Marcar ambiente em manutenção (criar/editar/remover bloqueios RN-06/RN-07)
+ * Diseño Mockup:
+ * - Encabezado + botón "Adicionar Espaço" (modal de cadastro)
+ * - Lista de espacios con acciones Manutención / Desactivar
+ * - Formulario de bloqueo de manutención (RN-06/RN-07)
+ * - Lista de bloqueos activos con acciones Editar / Liberar
  *
- * Endpoints consumidos:
- * - GET/POST/PUT/DELETE /api/v1/espacos
- * - GET/POST/PUT/DELETE /api/v1/bloqueios
+ * Endpoints: GET/POST/PUT/DELETE /api/v1/espacos · /api/v1/bloqueios
  */
-
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -19,15 +17,68 @@ import {
   atualizarBloqueio,
   removerBloqueio,
 } from '../services/bloqueioService';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
+import { Modal } from '../components/ui/Modal';
 
 const API_BASE = '/api/v1';
 
 const ESPACOS_INICIAIS = [
-  { id: 'espaco-lab-01', nome: 'Laboratório', tipo: 'LABORATORIO', capacidade: 30, ativo: true },
-  { id: 'espaco-sala-01', nome: 'Sala de Aula', tipo: 'SALA_ESTUDO', capacidade: 20, ativo: true },
-  { id: 'espaco-aud-01', nome: 'Auditório', tipo: 'AUDITORIO', capacidade: 50, ativo: true },
-  { id: 'espaco-quadra-01', nome: 'Quadra', tipo: 'AREA_ESPORTIVA', capacidade: 100, ativo: true },
+  {
+    id: 'espaco-lab-01',
+    nome: 'Laboratório de Engenharia de Software',
+    tipo: 'LABORATORIO',
+    capacidade: 30,
+    ativo: true,
+    localizacao: 'Bloco de Computação · sala 201',
+    horario: '07:00 – 22:00',
+    equipamentos: '30 computadores, projetor',
+    responsavel: 'Coordenação de Computação',
+  },
+  {
+    id: 'espaco-sala-01',
+    nome: 'Sala de Estudo da Biblioteca',
+    tipo: 'SALA_ESTUDO',
+    capacidade: 20,
+    ativo: true,
+    localizacao: 'Biblioteca Central · 2º andar',
+    horario: '08:00 – 21:00',
+    equipamentos: 'Mesas com tomadas, Wi-Fi',
+    responsavel: 'Biblioteca Central',
+  },
+  {
+    id: 'espaco-aud-01',
+    nome: 'Auditório Principal',
+    tipo: 'AUDITORIO',
+    capacidade: 120,
+    ativo: true,
+    localizacao: 'Bloco central · térreo',
+    horario: '08:00 – 22:00',
+    equipamentos: 'Projetor, sistema de som, microfones',
+    responsavel: 'Secretaria Acadêmica',
+  },
+  {
+    id: 'espaco-quadra-01',
+    nome: 'Quadra Poliesportiva',
+    tipo: 'AREA_ESPORTIVA',
+    capacidade: 100,
+    ativo: true,
+    localizacao: 'Complexo Esportivo',
+    horario: '07:00 – 22:00',
+    equipamentos: 'Vestiários, iluminação',
+    responsavel: 'Coordenação de Esportes',
+  },
 ];
+
+const TIPO_LABEL = {
+  LABORATORIO: 'LABORATORIO',
+  SALA_ESTUDO: 'SALA_ESTUDO',
+  AUDITORIO: 'AUDITORIO',
+  AREA_ESPORTIVA: 'AREA_ESPORTIVA',
+};
 
 function dataHojeISO() {
   return new Date().toISOString().slice(0, 10);
@@ -37,15 +88,21 @@ export function AdminEspacosPage() {
   const { usuario } = useAuth();
   const usarBackendReal = import.meta.env.VITE_USE_REAL_AUTH === 'true';
 
-  // Hooks sempre antes de qualquer retorno condicional (Rules of Hooks).
   const [espacos, setEspacos] = useState(usarBackendReal ? [] : ESPACOS_INICIAIS);
-  const [nome, setNome] = useState('');
-  const [tipo, setTipo] = useState('LABORATORIO');
-  const [capacidade, setCapacidade] = useState(30);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
 
-  // Estado T8 (#9): Bloqueios de manutenção
+  // Modal de cadastro
+  const [modalCadastro, setModalCadastro] = useState(false);
+  const [nome, setNome] = useState('');
+  const [tipo, setTipo] = useState('LABORATORIO');
+  const [capacidade, setCapacidade] = useState(30);
+  const [localizacao, setLocalizacao] = useState('');
+  const [equipamentos, setEquipamentos] = useState('');
+  const [responsavel, setResponsavel] = useState('');
+  const [salvandoEspaco, setSalvandoEspaco] = useState(false);
+
+  // Bloqueos
   const [bloqueios, setBloqueios] = useState([]);
   const [bloqueioEspacoId, setBloqueioEspacoId] = useState('');
   const [bloqueioDataInicio, setBloqueioDataInicio] = useState(dataHojeISO());
@@ -71,19 +128,10 @@ export function AdminEspacosPage() {
     setCarregando(true);
     setErro('');
     try {
-      const resposta = await fetch(`${API_BASE}/espacos`, {
-        headers: obterHeaders(),
-      });
+      const resposta = await fetch(`${API_BASE}/espacos`, { headers: obterHeaders() });
       const json = await resposta.json();
-      if (!resposta.ok || !json.sucesso) {
-        throw new Error(json?.erro?.mensagem || 'Erro ao carregar espaços.');
-      }
-      setEspacos(
-        (json.dados || []).map((e) => ({
-          ...e,
-          ativo: e.ativo !== false,
-        }))
-      );
+      if (!resposta.ok || !json.sucesso) throw new Error(json?.erro?.mensagem || 'Erro ao carregar espaços.');
+      setEspacos((json.dados || []).map((e) => ({ ...e, ativo: e.ativo !== false })));
     } catch (e) {
       setErro(e.message || 'Erro ao carregar espaços.');
     } finally {
@@ -93,8 +141,7 @@ export function AdminEspacosPage() {
 
   const carregarBloqueios = useCallback(async () => {
     try {
-      const lista = await listarBloqueios();
-      setBloqueios(lista);
+      setBloqueios(await listarBloqueios());
     } catch (e) {
       setErro(e.message || 'Erro ao carregar bloqueios de manutenção.');
     }
@@ -107,9 +154,16 @@ export function AdminEspacosPage() {
     }
   }, [usuario, carregarEspacos, carregarBloqueios]);
 
-  if (!usuario) {
-    return null;
-  }
+  if (!usuario) return null;
+
+  const resetFormCadastro = () => {
+    setNome('');
+    setTipo('LABORATORIO');
+    setCapacidade(30);
+    setLocalizacao('');
+    setEquipamentos('');
+    setResponsavel('');
+  };
 
   const handleAdicionar = async (e) => {
     e.preventDefault();
@@ -117,23 +171,26 @@ export function AdminEspacosPage() {
       setErro('Informe nome válido e capacidade maior que zero.');
       return;
     }
-
     setErro('');
+
+    const extras = { localizacao, equipamentos, responsavel };
+
     if (!usarBackendReal) {
-      const novoEspaco = {
+      const novo = {
         id: `espaco-${Math.random().toString(36).slice(2, 11)}`,
         nome: nome.trim(),
         tipo,
         capacidade,
         ativo: true,
+        ...extras,
       };
-      setEspacos((antigos) => [...antigos, novoEspaco]);
-      setNome('');
-      setTipo('LABORATORIO');
-      setCapacidade(30);
+      setEspacos((antigos) => [...antigos, novo]);
+      resetFormCadastro();
+      setModalCadastro(false);
       return;
     }
 
+    setSalvandoEspaco(true);
     try {
       const resposta = await fetch(`${API_BASE}/espacos`, {
         method: 'POST',
@@ -141,15 +198,14 @@ export function AdminEspacosPage() {
         body: JSON.stringify({ nome: nome.trim(), tipo, capacidade }),
       });
       const json = await resposta.json();
-      if (!resposta.ok || !json.sucesso) {
-        throw new Error(json?.erro?.mensagem || 'Erro ao criar espaço.');
-      }
-      setEspacos((antigos) => [...antigos, { ...json.dados, ativo: json.dados.ativo !== false }]);
-      setNome('');
-      setTipo('LABORATORIO');
-      setCapacidade(30);
+      if (!resposta.ok || !json.sucesso) throw new Error(json?.erro?.mensagem || 'Erro ao criar espaço.');
+      setEspacos((antigos) => [...antigos, { ...json.dados, ativo: json.dados.ativo !== false, ...extras }]);
+      resetFormCadastro();
+      setModalCadastro(false);
     } catch (err) {
       setErro(err.message || 'Erro ao criar espaço.');
+    } finally {
+      setSalvandoEspaco(false);
     }
   };
 
@@ -159,16 +215,13 @@ export function AdminEspacosPage() {
       setEspacos((antigos) => antigos.map((e) => (e.id === id ? { ...e, ativo: false } : e)));
       return;
     }
-
     try {
       const resposta = await fetch(`${API_BASE}/espacos/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: obterHeaders(),
       });
       const json = await resposta.json();
-      if (!resposta.ok || !json.sucesso) {
-        throw new Error(json?.erro?.mensagem || 'Erro ao desativar espaço.');
-      }
+      if (!resposta.ok || !json.sucesso) throw new Error(json?.erro?.mensagem || 'Erro ao desativar espaço.');
       setEspacos((antigos) => antigos.map((e) => (e.id === id ? { ...e, ativo: false } : e)));
     } catch (err) {
       setErro(err.message || 'Erro ao desativar espaço.');
@@ -176,44 +229,29 @@ export function AdminEspacosPage() {
   };
 
   const handleAtivar = async (espaco) => {
-    const proximoAtivo = !espaco.ativo;
-    if (!proximoAtivo) {
+    if (espaco.ativo) {
       await handleDesativar(espaco.id);
       return;
     }
-
     setErro('');
     if (!usarBackendReal) {
-      setEspacos((antigos) =>
-        antigos.map((e) => (e.id === espaco.id ? { ...e, ativo: true } : e))
-      );
+      setEspacos((antigos) => antigos.map((e) => (e.id === espaco.id ? { ...e, ativo: true } : e)));
       return;
     }
-
     try {
       const resposta = await fetch(`${API_BASE}/espacos/${encodeURIComponent(espaco.id)}`, {
         method: 'PUT',
         headers: obterHeaders(),
-        body: JSON.stringify({
-          nome: espaco.nome,
-          tipo: espaco.tipo,
-          capacidade: espaco.capacidade,
-          ativo: true,
-        }),
+        body: JSON.stringify({ nome: espaco.nome, tipo: espaco.tipo, capacidade: espaco.capacidade, ativo: true }),
       });
       const json = await resposta.json();
-      if (!resposta.ok || !json.sucesso) {
-        throw new Error(json?.erro?.mensagem || 'Erro ao reativar espaço.');
-      }
-      setEspacos((antigos) =>
-        antigos.map((e) => (e.id === espaco.id ? { ...json.dados, ativo: true } : e))
-      );
+      if (!resposta.ok || !json.sucesso) throw new Error(json?.erro?.mensagem || 'Erro ao reativar espaço.');
+      setEspacos((antigos) => antigos.map((e) => (e.id === espaco.id ? { ...json.dados, ativo: true } : e)));
     } catch (err) {
       setErro(err.message || 'Erro ao reativar espaço.');
     }
   };
 
-  // T8 (#9): Abrir formulário de manutenção para um espaço
   const handleAbrirManutencao = (espaco) => {
     setErro('');
     setMensagemManutencao('');
@@ -275,28 +313,14 @@ export function AdminEspacosPage() {
 
       if (editandoBloqueioId) {
         const atualizado = await atualizarBloqueio(editandoBloqueioId, payload);
-        setBloqueios((atuais) =>
-          atuais.map((b) => (b.id === editandoBloqueioId ? atualizado : b))
-        );
-        const qtdAfetadas = atualizado?.reservasAfetadas?.length || 0;
-        setMensagemManutencao(
-          `Bloqueio de manutenção atualizado com sucesso.${
-            qtdAfetadas > 0
-              ? ` ${qtdAfetadas} reserva(s) conflitante(s) cancelada(s) e usuário(s) notificado(s) (RN-07).`
-              : ''
-          }`
-        );
+        setBloqueios((atuais) => atuais.map((b) => (b.id === editandoBloqueioId ? atualizado : b)));
+        const qtd = atualizado?.reservasAfetadas?.length || 0;
+        setMensagemManutencao(`Bloqueio de manutenção atualizado com sucesso.${qtd > 0 ? ` ${qtd} reserva(s) conflitante(s) cancelada(s) e usuário(s) notificado(s) (RN-07).` : ''}`);
       } else {
         const criado = await criarBloqueio(payload);
         setBloqueios((atuais) => [...atuais, criado]);
-        const qtdAfetadas = criado?.reservasAfetadas?.length || 0;
-        setMensagemManutencao(
-          `Ambiente marcado em manutenção com sucesso (RN-06).${
-            qtdAfetadas > 0
-              ? ` ${qtdAfetadas} reserva(s) conflitante(s) cancelada(s) e usuário(s) notificado(s) (RN-07).`
-              : ''
-          }`
-        );
+        const qtd = criado?.reservasAfetadas?.length || 0;
+        setMensagemManutencao(`Ambiente marcado em manutenção com sucesso (RN-06).${qtd > 0 ? ` ${qtd} reserva(s) conflitante(s) cancelada(s) e usuário(s) notificado(s) (RN-07).` : ''}`);
       }
 
       setExibirFormManutencao(false);
@@ -324,419 +348,227 @@ export function AdminEspacosPage() {
   const obterNomeEspaco = (id) => espacos.find((e) => e.id === id)?.nome || id;
   const espacosEmManutencao = new Set(bloqueios.map((b) => b.espacoId));
 
-  const estiloInput = {
-    flex: 1,
-    padding: '0.5rem',
-    backgroundColor: 'var(--color-surface-subtle)',
-    color: 'var(--color-text-primary)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.375rem',
+  const rowStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 'var(--space-4)',
+    padding: 'var(--space-4) 0',
+    borderTop: '1px solid var(--color-border-subtle)',
   };
 
   return (
     <>
-      <h1 style={{ marginBottom: '1.5rem' }}>📊 Painel Administrativo - Espaços</h1>
+      <PageHeader
+        title="Painel Administrativo — Espaços"
+        subtitle="Gerencie o cadastro de ambientes, manutenções e disponibilidade."
+        actions={<Button onClick={() => setModalCadastro(true)}>Adicionar Espaço</Button>}
+      />
 
       {erro && (
-        <p role="alert" style={{ marginBottom: '1rem', color: 'var(--color-danger)' }}>
-          {erro}
-        </p>
+        <p role="alert" style={{ marginBottom: 'var(--space-3)', color: 'var(--color-error)' }}>{erro}</p>
       )}
 
       {mensagemManutencao && (
         <p
           role="status"
           style={{
-            marginBottom: '1rem',
-            padding: '0.75rem 1rem',
-            borderRadius: '0.5rem',
-            backgroundColor: 'var(--color-success-bg)',
-            border: '1px solid rgba(52, 211, 153, 0.4)',
+            marginBottom: 'var(--space-3)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--color-success-bg)',
+            border: '1px solid var(--color-success-border)',
             color: 'var(--color-success)',
+            fontSize: 'var(--font-size-sm)',
           }}
         >
           {mensagemManutencao}
         </p>
       )}
 
-      {/* Formulário de cadastro */}
-      <form
-        onSubmit={handleAdicionar}
-        style={{
-          marginBottom: '1.5rem',
-          padding: '1rem',
-          backgroundColor: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: '0.5rem',
-        }}
-      >
-        <h3 style={{ marginBottom: '0.75rem' }}>Cadastrar Novo Espaço</h3>
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-          <input
-            style={estiloInput}
-            type="text"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            placeholder="Nome do espaço"
-            required
-          />
-          <select
-            style={estiloInput}
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
-          >
-            <option value="LABORATORIO">Laboratório</option>
-            <option value="SALA_ESTUDO">Sala de Estudo</option>
-            <option value="AUDITORIO">Auditório</option>
-            <option value="AREA_ESPORTIVA">Área Esportiva</option>
-          </select>
-        </div>
-        <input
-          style={{ ...estiloInput, width: '100%' }}
-          type="number"
-          min={1}
-          value={capacidade}
-          onChange={(e) => setCapacidade(Number(e.target.value))}
-          placeholder="Capacidade"
-          required
-        />
-        <button
-          type="submit"
-          style={{
-            marginTop: '0.5rem',
-            padding: '0.5rem 1rem',
-            backgroundColor: 'var(--color-primary)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '0.375rem',
-            cursor: 'pointer',
-          }}
-        >
-          Adicionar Espaço
-        </button>
-      </form>
-
-      {/* Formulário T8 (#9): Marcar Ambiente em Manutenção */}
-      {exibirFormManutencao && (
-        <form
-          onSubmit={handleSalvarBloqueio}
-          data-testid="form-manutencao"
-          style={{
-            marginBottom: '1.5rem',
-            padding: '1rem',
-            backgroundColor: 'var(--color-surface)',
-            border: '1px solid var(--color-warning)',
-            borderRadius: '0.5rem',
-          }}
-        >
-          <h3 style={{ marginBottom: '0.75rem', color: 'var(--color-warning)' }}>
-            🛠️ {editandoBloqueioId ? 'Editar Bloqueio de Manutenção' : 'Marcar Ambiente em Manutenção (RN-06 / RN-07)'}
-          </h3>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
-            <div>
-              <label htmlFor="manutencao-espaco" style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
-                Espaço
-              </label>
-              <select
-                id="manutencao-espaco"
-                style={{ ...estiloInput, width: '100%' }}
-                value={bloqueioEspacoId}
-                onChange={(e) => setBloqueioEspacoId(e.target.value)}
-                required
-              >
-                <option value="">Selecione...</option>
-                {espacos.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nome}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="manutencao-data-inicio" style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
-                Data Início
-              </label>
-              <input
-                id="manutencao-data-inicio"
-                type="date"
-                style={{ ...estiloInput, width: '100%' }}
-                value={bloqueioDataInicio}
-                onChange={(e) => setBloqueioDataInicio(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="manutencao-data-fim" style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
-                Data Fim
-              </label>
-              <input
-                id="manutencao-data-fim"
-                type="date"
-                style={{ ...estiloInput, width: '100%' }}
-                value={bloqueioDataFim}
-                onChange={(e) => setBloqueioDataFim(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="manutencao-hora-inicio" style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
-                Horário Início
-              </label>
-              <input
-                id="manutencao-hora-inicio"
-                type="time"
-                style={{ ...estiloInput, width: '100%' }}
-                value={bloqueioHorarioInicio}
-                onChange={(e) => setBloqueioHorarioInicio(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="manutencao-hora-fim" style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
-                Horário Fim
-              </label>
-              <input
-                id="manutencao-hora-fim"
-                type="time"
-                style={{ ...estiloInput, width: '100%' }}
-                value={bloqueioHorarioFim}
-                onChange={(e) => setBloqueioHorarioFim(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ marginBottom: '0.75rem' }}>
-            <label htmlFor="manutencao-motivo" style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
-              Motivo da Manutenção (enviado aos usuários com reservas afetadas — RN-07)
-            </label>
-            <input
-              id="manutencao-motivo"
-              type="text"
-              style={{ ...estiloInput, width: '100%' }}
-              value={bloqueioMotivo}
-              onChange={(e) => setBloqueioMotivo(e.target.value)}
-              placeholder="Ex.: Manutenção preventiva de ar-condicionado e rede elétrica"
-              required
-            />
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              type="submit"
-              disabled={salvandoBloqueio}
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: '#D97706',
-                color: 'white',
-                border: 'none',
-                borderRadius: '0.375rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {salvandoBloqueio
-                ? 'Salvando...'
-                : editandoBloqueioId
-                  ? 'Salvar Alterações do Bloqueio'
-                  : 'Confirmar Bloqueio de Manutenção'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setExibirFormManutencao(false);
-                setEditandoBloqueioId(null);
-              }}
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: 'var(--color-surface-subtle)',
-                color: 'var(--color-text-primary)',
-                border: '1px solid var(--color-border)',
-                borderRadius: '0.375rem',
-                cursor: 'pointer',
-              }}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      )}
-
       {/* Lista de espaços */}
-      <div style={{ marginBottom: '2rem' }}>
-        <h3 style={{ marginBottom: '0.75rem' }}>Espaços Cadastrados</h3>
-        {carregando && <p>Carregando espaços...</p>}
+      <section aria-labelledby="titulo-espacos" style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', padding: 'var(--space-5)', marginBottom: 'var(--space-6)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-4)', paddingBottom: 'var(--space-2)' }}>
+          <h2 id="titulo-espacos" style={{ margin: 0, fontSize: 'var(--font-size-lg)', fontWeight: 600 }}>Espaços Cadastrados</h2>
+        </div>
+
+        {carregando && <p style={{ color: 'var(--color-text-secondary)' }}>Carregando espaços…</p>}
+
         {espacos.map((espaco) => {
           const emManutencao = espacosEmManutencao.has(espaco.id);
           return (
-            <div
-              key={espaco.id}
-              data-testid={`espaco-row-${espaco.id}`}
-              style={{
-                marginBottom: '0.75rem',
-                padding: '0.75rem',
-                backgroundColor: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                borderRadius: '0.375rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.5rem',
-              }}
-            >
-              <div style={{ flex: 1 }}>
-                <strong>{espaco.nome}</strong>{' '}
-                <span style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-                  {espaco.tipo} - Capacidade: {espaco.capacidade} ({espaco.ativo ? 'Ativo' : 'Inativo'})
+            <div key={espaco.id} data-testid={`espaco-row-${espaco.id}`} style={rowStyle}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)', minWidth: 0 }}>
+                <span style={{ fontSize: '0.9375rem', fontWeight: 500 }}>{espaco.nome}</span>
+                <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
+                  {TIPO_LABEL[espaco.tipo] || espaco.tipo} · Capacidade: {espaco.capacidade} ·{' '}
+                  <span style={{ color: espaco.ativo ? 'var(--color-success)' : 'var(--color-error)' }}>
+                    {espaco.ativo ? 'Ativo' : 'Inativo'}
+                  </span>
                 </span>
+                {(espaco.localizacao || espaco.horario) && (
+                  <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
+                    {espaco.localizacao ? `Local: ${espaco.localizacao}` : ''}
+                    {espaco.localizacao && espaco.horario ? ' · ' : ''}
+                    {espaco.horario ? `Horário: ${espaco.horario}` : ''}
+                  </span>
+                )}
+                {(espaco.equipamentos || espaco.responsavel) && (
+                  <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
+                    {espaco.equipamentos ? `Equipamentos: ${espaco.equipamentos}` : ''}
+                    {espaco.equipamentos && espaco.responsavel ? ' · ' : ''}
+                    {espaco.responsavel ? `Responsável: ${espaco.responsavel}` : ''}
+                  </span>
+                )}
                 {emManutencao && (
-                  <span
-                    style={{
-                      marginLeft: '0.5rem',
-                      padding: '0.15rem 0.5rem',
-                      borderRadius: '9999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      backgroundColor: 'var(--color-warning-bg)',
-                      color: 'var(--color-warning)',
-                    }}
-                  >
-                    🛠️ Em Manutenção
+                  <span style={{ marginTop: 'var(--space-1)' }}>
+                    <Badge variant="warning">Em Manutenção</Badge>
                   </span>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  style={{
-                    padding: '0.3rem 0.7rem',
-                    backgroundColor: '#D97706',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '0.25rem',
-                    fontSize: '0.875rem',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => handleAbrirManutencao(espaco)}
-                >
-                  🛠️ Manutenção
-                </button>
-                <button
-                  type="button"
-                  style={{
-                    padding: '0.3rem 0.7rem',
-                    backgroundColor: 'var(--color-primary)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '0.25rem',
-                    fontSize: '0.875rem',
-                    cursor: 'pointer',
-                  }}
+
+              <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', flexShrink: 0, flexWrap: 'wrap' }}>
+                <Button size="sm" variant="secondary" onClick={() => handleAbrirManutencao(espaco)}>
+                  Manutenção
+                </Button>
+                <Button
+                  size="sm"
+                  variant={espaco.ativo ? 'secondary' : 'primary'}
                   onClick={() => handleAtivar(espaco)}
                 >
                   {espaco.ativo ? 'Desativar' : 'Ativar'}
-                </button>
-                <button
-                  type="button"
-                  style={{
-                    padding: '0.3rem 0.7rem',
-                    backgroundColor: 'var(--color-danger)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '0.25rem',
-                    fontSize: '0.875rem',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => handleDesativar(espaco.id)}
-                  disabled={!espaco.ativo}
-                >
-                  Desativar (RN-12)
-                </button>
+                </Button>
+                <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>RN-12</span>
               </div>
             </div>
           );
         })}
-        {!carregando && espacos.length === 0 && (
-          <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)' }}>
-            Nenhum espaço cadastrado
-          </p>
-        )}
-      </div>
 
-      {/* Lista T8 (#9): Bloqueios de Manutenção Ativos */}
-      <section aria-labelledby="titulo-bloqueios-manutencao">
-        <h3 id="titulo-bloqueios-manutencao" style={{ marginBottom: '0.75rem' }}>
-          🛠️ Bloqueios de Manutenção Ativos ({bloqueios.length})
-        </h3>
-        {bloqueios.length === 0 ? (
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem' }}>
-            Nenhum bloqueio de manutenção ativo no momento.
-          </p>
-        ) : (
-          bloqueios.map((bloq) => (
-            <div
-              key={bloq.id}
-              data-testid={`bloqueio-row-${bloq.id}`}
-              style={{
-                marginBottom: '0.75rem',
-                padding: '0.75rem 1rem',
-                backgroundColor: 'var(--color-surface)',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
-                borderRadius: '0.375rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.75rem',
-              }}
-            >
-              <div>
-                <strong>{obterNomeEspaco(bloq.espacoId)}</strong>
-                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
-                  📅 {bloq.dataInicio} a {bloq.dataFim} · 🕒 {bloq.horarioInicio || '07:00'}–{bloq.horarioFim || '22:00'}
-                </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-primary)', marginTop: '0.2rem' }}>
-                  <strong>Motivo:</strong> {bloq.motivo}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  style={{
-                    padding: '0.3rem 0.7rem',
-                    backgroundColor: 'var(--color-primary)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '0.25rem',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => handleEditarBloqueio(bloq)}
-                >
-                  Editar Bloqueio
-                </button>
-                <button
-                  type="button"
-                  style={{
-                    padding: '0.3rem 0.7rem',
-                    backgroundColor: 'var(--color-danger)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '0.25rem',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => handleRemoverBloqueio(bloq.id)}
-                >
-                  Liberar Espaço
-                </button>
-              </div>
-            </div>
-          ))
+        {!carregando && espacos.length === 0 && (
+          <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', padding: 'var(--space-6) 0' }}>Nenhum espaço cadastrado.</p>
         )}
       </section>
+
+      {/* Formulario de manutención */}
+      {exibirFormManutencao && (
+        <form
+          onSubmit={handleSalvarBloqueio}
+          data-testid="form-manutencao"
+          style={{ marginBottom: 'var(--space-6)', padding: 'var(--space-5)', background: 'var(--color-surface)', border: '1px solid var(--color-warning-border)', borderRadius: 'var(--radius-lg)' }}
+        >
+          <h3 style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-lg)', color: 'var(--color-warning)' }}>
+            {editandoBloqueioId ? 'Editar Bloqueio de Manutenção' : 'Marcar Ambiente em Manutenção (RN-06 / RN-07)'}
+          </h3>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-4)' }}>
+            <Select
+              label="Espaço"
+              value={bloqueioEspacoId}
+              onChange={(e) => setBloqueioEspacoId(e.target.value)}
+              options={espacos.map((e) => ({ value: e.id, label: e.nome }))}
+              placeholder="Selecione…"
+            />
+            <Input type="date" label="Data Início" value={bloqueioDataInicio} onChange={(e) => setBloqueioDataInicio(e.target.value)} />
+            <Input type="date" label="Data Fim" value={bloqueioDataFim} onChange={(e) => setBloqueioDataFim(e.target.value)} />
+            <Input type="time" label="Horário Início" value={bloqueioHorarioInicio} onChange={(e) => setBloqueioHorarioInicio(e.target.value)} />
+            <Input type="time" label="Horário Fim" value={bloqueioHorarioFim} onChange={(e) => setBloqueioHorarioFim(e.target.value)} />
+          </div>
+
+          <Input
+            label="Motivo da Manutenção (enviado aos usuários com reservas afetadas — RN-07)"
+            value={bloqueioMotivo}
+            onChange={(e) => setBloqueioMotivo(e.target.value)}
+            placeholder="Ex.: Manutenção preventiva de ar-condicionado e rede elétrica"
+          />
+
+          <div style={{ display: 'flex', gap: 'var(--space-3)', marginTop: 'var(--space-4)' }}>
+            <Button type="submit" loading={salvandoBloqueio}>
+              {editandoBloqueioId ? 'Salvar Alterações do Bloqueio' : 'Confirmar Bloqueio de Manutenção'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => { setExibirFormManutencao(false); setEditandoBloqueioId(null); }}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* Bloqueos activos */}
+      <section aria-labelledby="titulo-bloqueios" style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', padding: 'var(--space-5)' }}>
+        <h2 id="titulo-bloqueios" style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--font-size-lg)', fontWeight: 600 }}>
+          Bloqueios de Manutenção Ativos ({bloqueios.length})
+        </h2>
+
+        {bloqueios.length === 0 ? (
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' }}>Nenhum bloqueio de manutenção ativo no momento.</p>
+        ) : (
+          <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-sm)' }}>
+              <thead>
+                <tr style={{ color: 'var(--color-text-muted)', borderBottom: '1px solid var(--color-border)' }}>
+                  <th style={{ padding: '12px 16px', fontWeight: 500, textAlign: 'left' }}>Espaço</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 500, textAlign: 'left' }}>Data</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 500, textAlign: 'left' }}>Horário</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 500, textAlign: 'left' }}>Motivo</th>
+                  <th style={{ padding: '12px 16px', fontWeight: 500, textAlign: 'right' }} aria-label="Acciones"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {bloqueios.map((bloq) => (
+                  <tr key={bloq.id} data-testid={`bloqueio-row-${bloq.id}`} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
+                    <td style={{ padding: '14px 16px', fontWeight: 500 }}>{obterNomeEspaco(bloq.espacoId)}</td>
+                    <td style={{ padding: '14px 16px' }}>{bloq.dataInicio === bloq.dataFim ? bloq.dataInicio : `${bloq.dataInicio} a ${bloq.dataFim}`}</td>
+                    <td style={{ padding: '14px 16px' }}>{bloq.horarioInicio || '07:00'} – {bloq.horarioFim || '22:00'}</td>
+                    <td style={{ padding: '14px 16px' }}>{bloq.motivo}</td>
+                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                      <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                        <Button size="sm" variant="secondary" onClick={() => handleEditarBloqueio(bloq)}>Editar Bloqueio</Button>
+                        <Button size="sm" variant="danger" onClick={() => handleRemoverBloqueio(bloq.id)}>Liberar Espaço</Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Modal de cadastro */}
+      <Modal
+        isOpen={modalCadastro}
+        onClose={() => { if (!salvandoEspaco) setModalCadastro(false); }}
+        title="Cadastrar Novo Espaço"
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setModalCadastro(false)} disabled={salvandoEspaco}>Cancelar</Button>
+            <Button onClick={handleAdicionar} loading={salvandoEspaco}>Salvar espaço</Button>
+          </>
+        }
+      >
+        <form onSubmit={handleAdicionar} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <Input label="Nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do espaço" required />
+          <Select
+            label="Tipo"
+            value={tipo}
+            onChange={(e) => setTipo(e.target.value)}
+            options={[
+              { value: 'LABORATORIO', label: 'Laboratório' },
+              { value: 'SALA_ESTUDO', label: 'Sala de Estudo' },
+              { value: 'AUDITORIO', label: 'Auditório' },
+              { value: 'AREA_ESPORTIVA', label: 'Área Esportiva' },
+            ]}
+          />
+          <Input type="number" min={1} label="Capacidade" value={capacidade} onChange={(e) => setCapacidade(Number(e.target.value))} required />
+          <Input label="Localização (opcional)" value={localizacao} onChange={(e) => setLocalizacao(e.target.value)} placeholder="Ex.: Bloco A · sala 12" />
+          <Input label="Equipamentos (opcional)" value={equipamentos} onChange={(e) => setEquipamentos(e.target.value)} placeholder="Ex.: projetor, 20 computadores" />
+          <Input label="Responsável (opcional)" value={responsavel} onChange={(e) => setResponsavel(e.target.value)} placeholder="Ex.: Coordenação de Computação" />
+        </form>
+      </Modal>
     </>
   );
 }

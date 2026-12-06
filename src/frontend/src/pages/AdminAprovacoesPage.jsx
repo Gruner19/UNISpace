@@ -1,13 +1,8 @@
 /**
- * AdminAprovacoesPage.jsx — Fila de Aprovação de Reservas Especiais (T9.2 / Issue #46)
+ * AdminAprovacoesPage.jsx — Fila de aprobación de reservas especiales (T9.2)
  *
- * Tela administrativa que:
- * - Lista todas as reservas com status PENDENTE_APROVACAO
- * - Permite aprovar (POST /api/v1/reservas/:id/aprovar) ou rejeitar com motivo
- *   (POST /api/v1/reservas/:id/rejeitar)
- * - Atualiza a fila imediatamente após cada ação, com feedback visual claro
+ * Diseño Mockup: encabezado + tabla de solicitudes con acciones Aprobar / Rechazar.
  */
-
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -15,166 +10,14 @@ import {
   aprovarReservaPendente,
   rejeitarReservaPendente,
 } from '../services/aprovacaoService';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { Input } from '../components/ui/Input';
+import { EmptyState } from '../components/ui/EmptyState';
 
-const estilos = {
-  headerRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '1rem',
-    marginBottom: '1.5rem',
-  },
-  subtitulo: {
-    color: 'var(--color-text-secondary)',
-    fontSize: '0.9rem',
-    marginTop: '0.25rem',
-  },
-  statsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-    gap: '1rem',
-    marginBottom: '1.5rem',
-  },
-  statCard: {
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.5rem',
-    padding: '1rem 1.25rem',
-  },
-  statLabel: {
-    fontSize: '0.8rem',
-    color: 'var(--color-text-muted)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-  },
-  statValue: {
-    fontSize: '1.75rem',
-    fontWeight: 700,
-    marginTop: '0.25rem',
-  },
-  card: {
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.625rem',
-    padding: '1.25rem',
-    marginBottom: '1rem',
-  },
-  cardHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: '0.75rem',
-    marginBottom: '0.75rem',
-  },
-  badgePendente: {
-    display: 'inline-block',
-    padding: '0.25rem 0.625rem',
-    borderRadius: '9999px',
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    backgroundColor: 'var(--color-warning-bg)',
-    color: 'var(--color-warning)',
-    border: '1px solid rgba(245, 158, 11, 0.35)',
-  },
-  metaGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-    gap: '0.5rem 1.25rem',
-    fontSize: '0.875rem',
-    color: 'var(--color-text-secondary)',
-    marginBottom: '0.75rem',
-  },
-  finalidadeBox: {
-    backgroundColor: 'var(--color-surface-subtle)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.375rem',
-    padding: '0.75rem',
-    fontSize: '0.875rem',
-    color: 'var(--color-text-primary)',
-    marginBottom: '1rem',
-  },
-  actionsRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.75rem',
-    alignItems: 'center',
-  },
-  btnAprovar: {
-    padding: '0.5rem 1rem',
-    backgroundColor: '#059669',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '0.375rem',
-    fontWeight: 600,
-    fontSize: '0.875rem',
-    cursor: 'pointer',
-  },
-  btnRejeitar: {
-    padding: '0.5rem 1rem',
-    backgroundColor: 'var(--color-danger)',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '0.375rem',
-    fontWeight: 600,
-    fontSize: '0.875rem',
-    cursor: 'pointer',
-  },
-  btnSecundario: {
-    padding: '0.5rem 1rem',
-    backgroundColor: 'var(--color-surface-subtle)',
-    color: 'var(--color-text-primary)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.375rem',
-    fontWeight: 600,
-    fontSize: '0.875rem',
-    cursor: 'pointer',
-  },
-  rejeicaoForm: {
-    marginTop: '0.75rem',
-    padding: '0.875rem',
-    backgroundColor: 'var(--color-surface-subtle)',
-    border: '1px solid var(--color-error-border)',
-    borderRadius: '0.5rem',
-  },
-  input: {
-    width: '100%',
-    padding: '0.5rem 0.75rem',
-    backgroundColor: 'var(--color-bg)',
-    color: 'var(--color-text-primary)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.375rem',
-    fontSize: '0.875rem',
-    marginBottom: '0.75rem',
-  },
-  alertaSucesso: {
-    padding: '0.75rem 1rem',
-    borderRadius: '0.5rem',
-    backgroundColor: 'var(--color-success-bg)',
-    border: '1px solid rgba(52, 211, 153, 0.4)',
-    color: 'var(--color-success)',
-    marginBottom: '1rem',
-    fontSize: '0.9rem',
-  },
-  alertaErro: {
-    padding: '0.75rem 1rem',
-    borderRadius: '0.5rem',
-    backgroundColor: 'var(--color-error-bg)',
-    border: '1px solid var(--color-error-border)',
-    color: 'var(--color-error)',
-    marginBottom: '1rem',
-    fontSize: '0.9rem',
-  },
-  emptyState: {
-    textAlign: 'center',
-    padding: '3rem 1.5rem',
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.625rem',
-    color: 'var(--color-text-secondary)',
-  },
-};
+const thStyle = { padding: '12px 16px', fontWeight: 500, textAlign: 'left', color: 'var(--color-text-muted)', borderBottom: '1px solid var(--color-border)' };
+const tdStyle = { padding: '14px 16px', borderBottom: '1px solid var(--color-border-subtle)', verticalAlign: 'top' };
 
 export function AdminAprovacoesPage() {
   const { usuario } = useAuth();
@@ -202,22 +45,17 @@ export function AdminAprovacoesPage() {
   }, []);
 
   useEffect(() => {
-    if (usuario && isAdmin) {
-      carregarFila();
-    } else {
-      setCarregando(false);
-    }
+    if (usuario && isAdmin) carregarFila();
+    else setCarregando(false);
   }, [usuario, isAdmin, carregarFila]);
 
-  if (!usuario) {
-    return null;
-  }
+  if (!usuario) return null;
 
   if (!isAdmin) {
     return (
-      <section role="alert" style={estilos.alertaErro}>
-        <h2>Acesso restrito a administradores</h2>
-        <p style={{ marginTop: '0.5rem' }}>
+      <section role="alert" style={{ padding: 'var(--space-5)', borderRadius: 'var(--radius-lg)', background: 'var(--color-error-bg)', border: '1px solid var(--color-error-border)', color: 'var(--color-error)' }}>
+        <h2 style={{ marginTop: 0 }}>Acesso restrito a administradores</h2>
+        <p style={{ margin: 0 }}>
           Apenas usuários com perfil de Administrador podem aprovar ou rejeitar reservas especiais.
         </p>
       </section>
@@ -231,10 +69,8 @@ export function AdminAprovacoesPage() {
       await aprovarReservaPendente(reserva.id);
       setPendentes((atual) => atual.filter((item) => item.id !== reserva.id));
       setContadores((c) => ({ ...c, aprovadas: c.aprovadas + 1 }));
-      if (rejeitandoId === reserva.id) {
-        setRejeitandoId(null);
-        setMotivoRejeicao('');
-      }
+      setRejeitandoId(null);
+      setMotivoRejeicao('');
       setFeedback({
         tipo: 'sucesso',
         texto: `Reserva ${reserva.codigoConfirmacao || reserva.id} (${reserva.espacoNome || reserva.espacoId}) aprovada e confirmada com sucesso.`,
@@ -268,174 +104,129 @@ export function AdminAprovacoesPage() {
 
   return (
     <section aria-labelledby="titulo-fila-aprovacao">
-      <div style={estilos.headerRow}>
-        <div>
-          <h1 id="titulo-fila-aprovacao">✅ Fila de Aprovação de Reservas</h1>
-          <p style={estilos.subtitulo}>
-            Analise solicitações especiais com status <code>PENDENTE_APROVACAO</code> e aprove ou rejeite com justificativa.
-          </p>
-        </div>
-        <button
-          type="button"
-          style={estilos.btnSecundario}
-          onClick={carregarFila}
-          disabled={carregando}
-        >
-          {carregando ? 'Atualizando...' : '🔄 Atualizar fila'}
-        </button>
-      </div>
+      <PageHeader
+        title="Aprovação de reservas especiais"
+        subtitle="Solicitudes en estado PENDENTE_APROVACAO."
+        actions={<Badge variant="warning">Pendente</Badge>}
+      />
 
-      {/* Resumo de métricas da fila */}
-      <div style={estilos.statsGrid}>
-        <div style={estilos.statCard}>
-          <div style={estilos.statLabel}>Pendentes na fila</div>
-          <div style={{ ...estilos.statValue, color: 'var(--color-warning)' }} data-testid="contador-pendentes">
-            {pendentes.length}
-          </div>
+      {/* Métricas */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-5)' }}>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', padding: 'var(--space-4) var(--space-5)' }}>
+          <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Pendientes en la fila</div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--color-warning)' }} data-testid="contador-pendentes">{pendentes.length}</div>
         </div>
-        <div style={estilos.statCard}>
-          <div style={estilos.statLabel}>Aprovadas nesta sessão</div>
-          <div style={{ ...estilos.statValue, color: 'var(--color-success)' }} data-testid="contador-aprovadas">
-            {contadores.aprovadas}
-          </div>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', padding: 'var(--space-4) var(--space-5)' }}>
+          <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Aprobadas en la sesión</div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--color-success)' }} data-testid="contador-aprovadas">{contadores.aprovadas}</div>
         </div>
-        <div style={estilos.statCard}>
-          <div style={estilos.statLabel}>Rejeitadas nesta sessão</div>
-          <div style={{ ...estilos.statValue, color: 'var(--color-danger)' }} data-testid="contador-rejeitadas">
-            {contadores.rejeitadas}
-          </div>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', padding: 'var(--space-4) var(--space-5)' }}>
+          <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Rechazadas en la sesión</div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--color-error)' }} data-testid="contador-rejeitadas">{contadores.rejeitadas}</div>
         </div>
       </div>
 
       {feedback.texto && (
         <div
           role={feedback.tipo === 'erro' ? 'alert' : 'status'}
-          style={feedback.tipo === 'erro' ? estilos.alertaErro : estilos.alertaSucesso}
+          style={{
+            marginBottom: 'var(--space-4)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'var(--radius-md)',
+            fontSize: 'var(--font-size-sm)',
+            background: feedback.tipo === 'erro' ? 'var(--color-error-bg)' : 'var(--color-success-bg)',
+            border: `1px solid ${feedback.tipo === 'erro' ? 'var(--color-error-border)' : 'var(--color-success-border)'}`,
+            color: feedback.tipo === 'erro' ? 'var(--color-error)' : 'var(--color-success)',
+          }}
         >
           {feedback.texto}
         </div>
       )}
 
       {carregando ? (
-        <p style={{ color: 'var(--color-text-secondary)' }}>Carregando fila de aprovação...</p>
+        <p style={{ color: 'var(--color-text-secondary)' }}>Carregando fila de aprovação…</p>
       ) : pendentes.length === 0 ? (
-        <div style={estilos.emptyState}>
-          <h3 style={{ color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
-            Nenhuma reserva pendente de aprovação
-          </h3>
-          <p>Todas as solicitações especiais foram processadas.</p>
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)' }}>
+          <EmptyState icon="✅" title="Nenhuma reserva pendente de aprovação" message="Todas las solicitudes especiales fueron procesadas." />
         </div>
       ) : (
-        <div>
-          {pendentes.map((reserva) => {
-            const emProcessamento = processandoId === reserva.id;
-            const exibindoFormRejeicao = rejeitandoId === reserva.id;
+        <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-sm)' }}>
+            <thead>
+              <tr>
+                <th style={thStyle}>Solicitante</th>
+                <th style={thStyle}>Ambiente</th>
+                <th style={thStyle}>Fecha y horario</th>
+                <th style={thStyle}>Motivo</th>
+                <th style={thStyle} aria-label="Acciones"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendentes.map((reserva) => {
+                const emProcessamento = processandoId === reserva.id;
+                const exibindoFormRejeicao = rejeitandoId === reserva.id;
+                return (
+                  <tr key={reserva.id} data-testid={`card-pendente-${reserva.id}`}>
+                    <td style={tdStyle}>
+                      <div style={{ fontWeight: 500 }}>{reserva.solicitanteNome || reserva.usuarioId}</div>
+                      {reserva.solicitanteEmail && (
+                        <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>{reserva.solicitanteEmail}</div>
+                      )}
+                    </td>
+                    <td style={tdStyle}>
+                      <div style={{ fontWeight: 500 }}>{reserva.espacoNome || reserva.espacoId}</div>
+                      <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
+                        {reserva.numeroParticipantes} participantes
+                      </div>
+                    </td>
+                    <td style={tdStyle}>
+                      {reserva.data}
+                      <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
+                        {reserva.horarioInicio}–{reserva.horarioFim}
+                      </div>
+                    </td>
+                    <td style={{ ...tdStyle, maxWidth: '260px' }}>{reserva.finalidade}</td>
+                    <td style={tdStyle}>
+                      <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                        <Button size="sm" variant="secondary" onClick={() => handleAprovar(reserva)} disabled={emProcessamento}>
+                          {emProcessamento ? 'Procesando…' : 'Aprovar reserva'}
+                        </Button>
+                        {!exibindoFormRejeicao && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => { setRejeitandoId(reserva.id); setMotivoRejeicao(''); }}
+                            disabled={emProcessamento}
+                          >
+                            Rejeitar reserva
+                          </Button>
+                        )}
+                      </div>
 
-            return (
-              <article
-                key={reserva.id}
-                style={estilos.card}
-                data-testid={`card-pendente-${reserva.id}`}
-              >
-                <div style={estilos.cardHeader}>
-                  <div>
-                    <h2 style={{ fontSize: '1.125rem', color: 'var(--color-text-primary)' }}>
-                      {reserva.espacoNome || reserva.espacoId}
-                    </h2>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                      Código: <strong>{reserva.codigoConfirmacao || reserva.id}</strong>
-                    </span>
-                  </div>
-                  <span style={estilos.badgePendente}>PENDENTE_APROVACAO</span>
-                </div>
-
-                <div style={estilos.metaGrid}>
-                  <div>
-                    <strong>Solicitante:</strong> {reserva.solicitanteNome || reserva.usuarioId}
-                    {reserva.solicitanteEmail ? ` (${reserva.solicitanteEmail})` : ''}
-                  </div>
-                  <div>
-                    <strong>Data:</strong> {reserva.data}
-                  </div>
-                  <div>
-                    <strong>Horário:</strong> {reserva.horarioInicio} às {reserva.horarioFim}
-                  </div>
-                  <div>
-                    <strong>Participantes:</strong> {reserva.numeroParticipantes} pessoas
-                  </div>
-                </div>
-
-                <div style={estilos.finalidadeBox}>
-                  <strong>Finalidade / Justificativa:</strong> {reserva.finalidade}
-                </div>
-
-                <div style={estilos.actionsRow}>
-                  <button
-                    type="button"
-                    style={estilos.btnAprovar}
-                    onClick={() => handleAprovar(reserva)}
-                    disabled={emProcessamento}
-                  >
-                    {emProcessamento ? 'Processando...' : '✓ Aprovar Reserva'}
-                  </button>
-
-                  {!exibindoFormRejeicao && (
-                    <button
-                      type="button"
-                      style={estilos.btnRejeitar}
-                      onClick={() => {
-                        setRejeitandoId(reserva.id);
-                        setMotivoRejeicao('');
-                      }}
-                      disabled={emProcessamento}
-                    >
-                      ✕ Rejeitar Reserva
-                    </button>
-                  )}
-                </div>
-
-                {exibindoFormRejeicao && (
-                  <div style={estilos.rejeicaoForm}>
-                    <label
-                      htmlFor={`motivo-${reserva.id}`}
-                      style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.4rem', fontWeight: 600 }}
-                    >
-                      Motivo da rejeição (opcional — enviado na notificação ao solicitante):
-                    </label>
-                    <input
-                      id={`motivo-${reserva.id}`}
-                      type="text"
-                      style={estilos.input}
-                      value={motivoRejeicao}
-                      onChange={(e) => setMotivoRejeicao(e.target.value)}
-                      placeholder="Ex.: Conflito com evento institucional da reitoria"
-                    />
-                    <div style={estilos.actionsRow}>
-                      <button
-                        type="button"
-                        style={estilos.btnRejeitar}
-                        onClick={() => handleConfirmarRejeicao(reserva)}
-                        disabled={emProcessamento}
-                      >
-                        {emProcessamento ? 'Rejeitando...' : 'Confirmar Rejeição'}
-                      </button>
-                      <button
-                        type="button"
-                        style={estilos.btnSecundario}
-                        onClick={() => {
-                          setRejeitandoId(null);
-                          setMotivoRejeicao('');
-                        }}
-                        disabled={emProcessamento}
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                      {exibindoFormRejeicao && (
+                        <div style={{ marginTop: 'var(--space-3)', padding: 'var(--space-3)', background: 'var(--color-surface-subtle)', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-md)', minWidth: '240px' }}>
+                          <Input
+                            label="Motivo da rejeição (opcional)"
+                            placeholder="Ej.: conflicto con evento institucional"
+                            value={motivoRejeicao}
+                            onChange={(e) => setMotivoRejeicao(e.target.value)}
+                          />
+                          <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+                            <Button size="sm" variant="danger" onClick={() => handleConfirmarRejeicao(reserva)} disabled={emProcessamento}>
+                              {emProcessamento ? 'Rechazando…' : 'Confirmar rejeição'}
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={() => { setRejeitandoId(null); setMotivoRejeicao(''); }} disabled={emProcessamento}>
+                              Cancelar
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

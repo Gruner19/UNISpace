@@ -1,335 +1,350 @@
 /**
- * AgendaPage.jsx — Tela de agenda com filtros (implementação T5.2)
+ * AgendaPage.jsx — Agenda de disponibilidad + flujo de reserva (T5.2 / T6.3)
  *
- * Exibe a agenda de disponibilidade de espaços com:
- * - Filtro por tipo, capacidade e localização
- * - Visualização de disponibilidade (slots livres/ocupados)
- * - Seleção de horário para reserva
+ * Diseño Mockup:
+ * - Encabezado de página + subtítulo
+ * - Fila de filtros (fecha, tipo, capacidad mínima, turno)
+ * - Grid de tarjetas de ambientes con badge de estado y botón "Reservar"
+ * - Modal "Reservar ambiente" conectado al backend (POST /api/v1/reservas)
  */
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
 import { buscarDisponibilidade } from '../services/availabilityService';
+import { criarReserva } from '../services/reservationService';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
+import { Textarea } from '../components/ui/Textarea';
+import { Modal } from '../components/ui/Modal';
+import { EmptyState } from '../components/ui/EmptyState';
 
-const estilos = {
-  main: {
-    maxWidth: '1100px',
-    margin: '0 auto',
-    width: '100%',
-  },
-  title: {
-    fontSize: '1.875rem',
-    fontWeight: 800,
-    color: 'var(--color-text-primary)',
-    marginBottom: '0.5rem',
-  },
-  subtitle: {
-    color: 'var(--color-text-secondary)',
-    marginBottom: '2rem',
-  },
-  filterSection: {
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.75rem',
-    padding: '1.5rem',
-    marginBottom: '2rem',
-  },
-  filterLabel: {
-    fontSize: '0.875rem',
-    fontWeight: 600,
-    color: 'var(--color-text-primary)',
-    marginBottom: '0.5rem',
-  },
-  flexRow: {
-    display: 'flex',
-    gap: '1rem',
-    flexWrap: 'wrap',
-    marginBottom: '1rem',
-  },
-  input: {
-    padding: '0.5rem 0.75rem',
-    borderRadius: '0.375rem',
-    border: '1px solid var(--color-border)',
-    fontSize: '0.875rem',
-    backgroundColor: 'var(--color-surface-subtle)',
-    color: 'var(--color-text-primary)',
-  },
-  button: {
-    padding: '0.5rem 1rem',
-    borderRadius: '0.375rem',
-    border: '1px solid var(--color-primary)',
-    backgroundColor: 'var(--color-primary)',
-    color: '#fff',
-    fontSize: '0.875rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  spaceCard: {
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.75rem',
-    padding: '1.5rem',
-    marginBottom: '1rem',
-  },
-  spaceHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '1rem',
-  },
-  spaceName: {
-    fontSize: '1.125rem',
-    fontWeight: 600,
-    color: 'var(--color-text-primary)',
-  },
-  badge: {
-    padding: '0.25rem 0.75rem',
-    borderRadius: '9999px',
-    fontSize: '0.75rem',
-    fontWeight: 600,
-  },
-  badgeLivre: {
-    backgroundColor: 'var(--color-success-bg)',
-    color: 'var(--color-success)',
-  },
-  badgeOcupado: {
-    backgroundColor: 'var(--color-danger-bg)',
-    color: '#ef4444',
-  },
-  badgeBloqueado: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    color: '#f59e0b',
-  },
-  slotBloqueado: {
-    borderColor: '#f59e0b',
-    color: '#f59e0b',
-  },
-  spaceInfo: {
-    fontSize: '0.875rem',
-    color: 'var(--color-text-secondary)',
-    marginBottom: '0.5rem',
-  },
-  slots: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.25rem',
-  },
-  slot: {
-    padding: '0.25rem 0.5rem',
-    borderRadius: '0.25rem',
-    fontSize: '0.75rem',
-    backgroundColor: 'var(--color-surface-subtle)',
-    border: '1px solid var(--color-border)',
-    color: 'var(--color-text-primary)',
-  },
+const TIPOS = [
+  { value: '', label: 'Todos' },
+  { value: 'LABORATORIO', label: 'Laboratório' },
+  { value: 'SALA_ESTUDO', label: 'Sala de estudo' },
+  { value: 'AUDITORIO', label: 'Auditório' },
+  { value: 'AREA_ESPORTIVA', label: 'Área esportiva' },
+];
+
+const TIPO_LABEL = {
+  LABORATORIO: 'Laboratório',
+  SALA_ESTUDO: 'Sala de estudo',
+  AUDITORIO: 'Auditório',
+  AREA_ESPORTIVA: 'Área esportiva',
 };
 
-const tiposEspacos = ['LABORATORIO', 'SALA_ESTUDO', 'AUDITORIO', 'AREA_ESPORTIVA'];
+const TIPO_ICON = {
+  LABORATORIO: '🔬',
+  SALA_ESTUDO: '📚',
+  AUDITORIO: '🎭',
+  AREA_ESPORTIVA: '🏟️',
+};
+
+const cardStyle = {
+  border: '1px solid var(--color-border)',
+  borderRadius: 'var(--radius-lg)',
+  background: 'var(--color-surface)',
+  padding: 'var(--space-5)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 'var(--space-3)',
+};
+
+const thumbStyle = {
+  width: '100%',
+  height: '120px',
+  borderRadius: 'var(--radius-md)',
+  background: 'linear-gradient(135deg, #EEF2F6 0%, #E1E8EF 100%)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontSize: '2.5rem',
+};
+
+function hojeISO() {
+  return new Date().toISOString().split('T')[0];
+}
 
 export function AgendaPage() {
-  const { usuario, sair } = useAuth();
-  const navigate = useNavigate();
+  const { usuario } = useAuth();
 
   const [filtros, setFiltros] = useState({
-    data: new Date().toISOString().split('T')[0],
+    data: hojeISO(),
     tipo: '',
     capacidadeMinima: '',
-    horarioInicio: '',
-    horarioFim: '',
+    turno: '',
   });
   const [disponibilidade, setDisponibilidade] = useState(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
 
-  const handleSair = () => {
-    sair();
-    navigate('/login', { replace: true });
-  };
+  // Modal de reserva
+  const [espacoSelecionado, setEspacoSelecionado] = useState(null);
+  const [formReserva, setFormReserva] = useState({ inicio: '08:00', fim: '10:00', participantes: 1, finalidade: '' });
+  const [reservando, setReservando] = useState(false);
+  const [feedback, setFeedback] = useState({ tipo: '', texto: '' });
+
+  const carregarDisponibilidade = useCallback(async () => {
+    setCarregando(true);
+    setErro('');
+    try {
+      const params = { data: filtros.data };
+      if (filtros.tipo) params.tipo = filtros.tipo;
+      if (filtros.capacidadeMinima) params.capacidadeMinima = Number(filtros.capacidadeMinima);
+      const result = await buscarDisponibilidade(params);
+      setDisponibilidade(result);
+    } catch (e) {
+      setErro(e.message || 'Erro ao carregar disponibilidade.');
+    } finally {
+      setCarregando(false);
+    }
+  }, [filtros]);
 
   useEffect(() => {
-    const carregarDisponibilidade = async () => {
-      setCarregando(true);
-      setErro('');
-      try {
-        const params = {
-          data: filtros.data,
-        };
-        if (filtros.tipo) params.tipo = filtros.tipo;
-        if (filtros.capacidadeMinima) params.capacidadeMinima = Number(filtros.capacidadeMinima);
-        // #34: filtro por janela de horário (o backend exige início+fim juntos)
-        if (filtros.horarioInicio && filtros.horarioFim) {
-          params.horarioInicio = filtros.horarioInicio;
-          params.horarioFim = filtros.horarioFim;
-        }
-
-        const result = await buscarDisponibilidade(params);
-        setDisponibilidade(result);
-      } catch (e) {
-        setErro(e.message || 'Erro ao carregar disponibilidade.');
-      } finally {
-        setCarregando(false);
-      }
-    };
-
     carregarDisponibilidade();
-  }, [filtros]);
+  }, [carregarDisponibilidade]);
 
   const handleFilterChange = (e) => {
     setFiltros({ ...filtros, [e.target.name]: e.target.value });
   };
 
+  const espacos = disponibilidade?.espacos || [];
+
+  // Normaliza los slots de cada espacio (soporta backend real y modo simulado)
+  const obterSlots = (espaco) => {
+    const dia = (espaco.dias || []).find((d) => d.data === filtros.data) || (espaco.dias || [])[0];
+    if (dia?.slots) return dia.slots;
+    if (Array.isArray(espaco.slotsLivres)) {
+      return espaco.slotsLivres.map((h) => ({ horarioInicio: h, horarioFim: h, status: 'LIVRE' }));
+    }
+    return [];
+  };
+
+  const avaliarEspaco = (espaco) => {
+    const slots = obterSlots(espaco);
+    const livres = slots.filter((s) => s.status === 'LIVRE');
+    const bloqueados = slots.filter((s) => s.status === 'BLOQUEADO');
+    if (espaco.disponivel === false) return { status: 'BLOQUEADO', podeReservar: false, livres };
+    if (espaco.totalmenteLivre) return { status: 'LIVRE', podeReservar: true, livres };
+    if (livres.length > 0) return { status: 'LIVRE', podeReservar: true, livres };
+    if (bloqueados.length > 0) return { status: 'BLOQUEADO', podeReservar: false, livres };
+    return { status: 'OCUPADO', podeReservar: false, livres };
+  };
+
+  const abrirReserva = (espaco) => {
+    setFeedback({ tipo: '', texto: '' });
+    setEspacoSelecionado(espaco);
+    setFormReserva({ inicio: '08:00', fim: '10:00', participantes: 1, finalidade: '' });
+  };
+
+  const fecharReserva = () => {
+    if (reservando) return;
+    setEspacoSelecionado(null);
+  };
+
+  const handleConfirmarReserva = async () => {
+    if (!espacoSelecionado) return;
+    if (formReserva.fim <= formReserva.inicio) {
+      setFeedback({ tipo: 'erro', texto: 'O horário final deve ser posterior ao horário inicial.' });
+      return;
+    }
+    if (!formReserva.finalidade.trim()) {
+      setFeedback({ tipo: 'erro', texto: 'Informe o motivo da reserva.' });
+      return;
+    }
+    if (Number(formReserva.participantes) > Number(espacoSelecionado.capacidade)) {
+      setFeedback({ tipo: 'erro', texto: `O número de participantes excede a capacidade (${espacoSelecionado.capacidade}).` });
+      return;
+    }
+
+    setReservando(true);
+    setFeedback({ tipo: '', texto: '' });
+    try {
+      const criada = await criarReserva({
+        espacoId: espacoSelecionado.espacoId || espacoSelecionado.id,
+        data: filtros.data,
+        horarioInicio: formReserva.inicio,
+        horarioFim: formReserva.fim,
+        numeroParticipantes: Number(formReserva.participantes),
+        finalidade: formReserva.finalidade.trim(),
+      });
+      setEspacoSelecionado(null);
+      setFeedback({
+        tipo: 'sucesso',
+        texto: `Reserva confirmada! Código: ${criada?.codigoConfirmacao || criada?.id || 'OK'}.`,
+      });
+      carregarDisponibilidade();
+    } catch (e) {
+      setFeedback({ tipo: 'erro', texto: e.message || 'Erro ao criar reserva.' });
+    } finally {
+      setReservando(false);
+    }
+  };
+
+  const nomeEspacoSel = espacoSelecionado?.nome || '';
+  const capacidadeSel = espacoSelecionado?.capacidade;
+
   return (
     <>
-      <h1 style={estilos.title}>Agenda de Espaços</h1>
-      <p style={estilos.subtitle}>
-        Bem-vindo(a), <strong>{usuario?.nome}</strong>! Consulte a disponibilidade
-        e reserve o espaço que precisar.
-      </p>
+      <PageHeader
+        title="Disponibilidad de ambientes"
+        subtitle="Consulte y reserve espacios disponibles para una fecha y horario."
+      />
+
+      {feedback.texto && !espacoSelecionado && (
+        <div
+          role={feedback.tipo === 'erro' ? 'alert' : 'status'}
+          style={{
+            marginBottom: 'var(--space-4)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'var(--radius-md)',
+            fontSize: 'var(--font-size-sm)',
+            background: feedback.tipo === 'erro' ? 'var(--color-error-bg)' : 'var(--color-success-bg)',
+            border: `1px solid ${feedback.tipo === 'erro' ? 'var(--color-error-border)' : 'var(--color-success-border)'}`,
+            color: feedback.tipo === 'erro' ? 'var(--color-error)' : 'var(--color-success)',
+          }}
+        >
+          {feedback.texto}
+        </div>
+      )}
 
       {/* Filtros */}
-      <section style={estilos.filterSection}>
-          <h3 style={estilos.filterLabel}>Filtros</h3>
+      <div style={{ display: 'flex', gap: 'var(--space-4)', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 'var(--space-6)' }}>
+        <div style={{ width: '180px' }}>
+          <Input type="date" name="data" label="Fecha" value={filtros.data} onChange={handleFilterChange} />
+        </div>
+        <div style={{ width: '200px' }}>
+          <Select name="tipo" label="Tipo" value={filtros.tipo} onChange={handleFilterChange} options={TIPOS} />
+        </div>
+        <div style={{ width: '160px' }}>
+          <Input type="number" name="capacidadeMinima" label="Capacidad mínima" placeholder="10" value={filtros.capacidadeMinima} onChange={handleFilterChange} />
+        </div>
+        <div style={{ width: '170px' }}>
+          <Select
+            name="turno"
+            label="Turno"
+            value={filtros.turno}
+            onChange={handleFilterChange}
+            options={[
+              { value: '', label: 'Todos' },
+              { value: 'manha', label: 'Mañana' },
+              { value: 'tarde', label: 'Tarde' },
+              { value: 'noite', label: 'Noche' },
+            ]}
+          />
+        </div>
+      </div>
 
-          <div style={estilos.flexRow}>
-            <input
-              type="date"
-              name="data"
-              value={filtros.data}
-              onChange={handleFilterChange}
-              style={estilos.input}
-            />
-            <select
-              name="tipo"
-              value={filtros.tipo}
-              onChange={handleFilterChange}
-              style={estilos.input}
-            >
-              <option value="">Tipo qualquer</option>
-              {tiposEspacos.map((t) => (
-                <option key={t} value={t}>
-                  {t.replace('_', ' ')}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              name="capacidadeMinima"
-              value={filtros.capacidadeMinima}
-              onChange={handleFilterChange}
-              placeholder="Cap. mínima"
-              style={estilos.input}
-            />
-            <input
-              type="time"
-              name="horarioInicio"
-              aria-label="Horário de início"
-              value={filtros.horarioInicio}
-              onChange={handleFilterChange}
-              style={estilos.input}
-            />
-            <span aria-hidden="true">–</span>
-            <input
-              type="time"
-              name="horarioFim"
-              aria-label="Horário de fim"
-              value={filtros.horarioFim}
-              onChange={handleFilterChange}
-              style={estilos.input}
-            />
-            <button onClick={() => setFiltros({ data: filtros.data, tipo: '', capacidadeMinima: '', horarioInicio: '', horarioFim: '' })}>
-              Limpar filtros
-            </button>
-          </div>
-        </section>
+      {/* Resultados */}
+      {carregando && <p style={{ color: 'var(--color-text-secondary)' }}>Cargando disponibilidad…</p>}
 
-        {/* Resultados */}
-        {carregando && <p>Carregando disponibilidade...</p>}
+      {erro && <p role="alert" style={{ color: 'var(--color-error)' }}>{erro}</p>}
 
-        {erro && <p style={{ color: '#ef4444' }}>{erro}</p>}
+      {!carregando && espacos.length === 0 && !erro && (
+        <EmptyState icon="🗓️" title="Sin ambientes" message="No hay ambientes que coincidan con los filtros seleccionados." />
+      )}
 
-        {disponibilidade && (
-          <div>
-            <h3>
-              Espaços disponíveis para{' '}
-              {new Date(filtros.data).toLocaleDateString('pt-BR')}
-            </h3>
-
-            {(!disponibilidade.espacos || disponibilidade.espacos.length === 0) && (
-              <p>Nenhum espaço disponível para os filtros selecionados.</p>
-            )}
-
-            {disponibilidade.espacos?.map((espaco) => {
-              const dia =
-                (espaco.dias || []).find((d) => d.data === filtros.data) ||
-                (espaco.dias || [])[0];
-              const slots = dia?.slots || [];
-              const slotsLivres = slots.filter((s) => s.status === 'LIVRE');
-              // #34: OCUPADO (reserva) e BLOQUEADO (manutenção) são exibidos separados
-              const slotsOcupados = slots.filter((s) => s.status === 'OCUPADO');
-              const slotsBloqueados = slots.filter((s) => s.status === 'BLOQUEADO');
-
-              return (
-                <div key={espaco.espacoId} style={estilos.spaceCard}>
-                  <div style={estilos.spaceHeader}>
-                    <span style={estilos.spaceName}>{espaco.nome}</span>
-                    <span
-                      style={{
-                        ...estilos.badge,
-                        ...(espaco.totalmenteLivre ? estilos.badgeLivre : estilos.badgeOcupado),
-                      }}
-                    >
-                      {espaco.totalmenteLivre ? 'Livre' : 'Ocupado'}
-                    </span>
-                  </div>
-
-                  <div style={estilos.spaceInfo}>
-                    <p>
-                      <strong>Tipo:</strong> {espaco.tipo?.replace('_', ' ')}
-                    </p>
-                    <p>
-                      <strong>Capacidade:</strong> {espaco.capacidade} pessoas
-                    </p>
-                    <p>
-                      <strong>Localização:</strong> {espaco.localizacao}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>
-                      <strong>Horários livres:</strong>
-                    </p>
-                    <div style={estilos.slots}>
-                      {slotsLivres.length > 0 ? (
-                        slotsLivres.map((s) => (
-                          <span key={`${s.horarioInicio}-${s.horarioFim}`} style={estilos.slot}>
-                            {s.horarioInicio} - {s.horarioFim}
-                          </span>
-                        ))
-                      ) : (
-                        <span style={{ fontSize: '0.875rem', color: '#ef4444' }}>
-                          Nenhum horário livre neste período.
-                        </span>
-                      )}
-                    </div>
-
-                    {slotsOcupados.length > 0 && (
-                      <p style={{ fontSize: '0.875rem', marginTop: '0.75rem', color: '#ef4444' }}>
-                        <strong>Horários ocupados:</strong>{' '}
-                        {slotsOcupados.map((s) => `${s.horarioInicio}-${s.horarioFim}`).join(', ')}
-                      </p>
-                    )}
-                    {slotsBloqueados.length > 0 && (
-                      <p style={{ fontSize: '0.875rem', marginTop: '0.75rem', color: '#f59e0b' }}>
-                        <strong>Horários bloqueados (manutenção):</strong>{' '}
-                        {slotsBloqueados.map((s) => `${s.horarioInicio}-${s.horarioFim}`).join(', ')}
-                      </p>
-                    )}
-                  </div>
+      {espacos.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-5)' }}>
+          {espacos.map((espaco) => {
+            const id = espaco.espacoId || espaco.id;
+            const { status, podeReservar } = avaliarEspaco(espaco);
+            const badgeVariant = status === 'LIVRE' ? 'success' : status === 'BLOQUEADO' ? 'error' : 'neutral';
+            const badgeLabel = status === 'LIVRE' ? 'Libre' : status === 'BLOQUEADO' ? 'Bloqueado' : 'Ocupado';
+            return (
+              <article key={id} style={cardStyle} data-testid={`agenda-card-${id}`}>
+                <div style={thumbStyle} aria-hidden="true">{TIPO_ICON[espaco.tipo] || '🏛️'}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
+                  <h2 style={{ margin: 0, fontSize: 'var(--font-size-lg)', fontWeight: 600 }}>{espaco.nome}</h2>
+                  <Badge variant={badgeVariant}>{badgeLabel}</Badge>
                 </div>
-              );
-            })}
+                <p style={{ margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
+                  {TIPO_LABEL[espaco.tipo] || espaco.tipo} · Capacidad {espaco.capacidade}
+                </p>
+                {espaco.localizacao && (
+                  <p style={{ margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)' }}>
+                    {espaco.localizacao}
+                  </p>
+                )}
+                {podeReservar ? (
+                  <Button fullWidth onClick={() => abrirReserva(espaco)}>Reservar</Button>
+                ) : (
+                  <Button fullWidth variant="secondary" disabled>No disponible</Button>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Modal Reservar ambiente */}
+      <Modal
+        isOpen={Boolean(espacoSelecionado)}
+        onClose={fecharReserva}
+        title="Reservar ambiente"
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" onClick={fecharReserva} disabled={reservando}>Cancelar</Button>
+            <Button onClick={handleConfirmarReserva} loading={reservando}>Confirmar reserva</Button>
+          </>
+        }
+      >
+        {espacoSelecionado && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+            <div style={{ display: 'flex', gap: 'var(--space-4)', alignItems: 'center', padding: 'var(--space-3)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
+              <div style={{ ...thumbStyle, width: '120px', height: '80px', flexShrink: 0 }} aria-hidden="true">
+                {TIPO_ICON[espacoSelecionado.tipo] || '🏛️'}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
+                <span style={{ fontSize: 'var(--font-size-base)', fontWeight: 600 }}>{nomeEspacoSel}</span>
+                <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
+                  {TIPO_LABEL[espacoSelecionado.tipo] || espacoSelecionado.tipo} · Capacidad {capacidadeSel}
+                </span>
+                {espacoSelecionado.localizacao && (
+                  <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)' }}>{espacoSelecionado.localizacao}</span>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-4)' }}>
+              <Input type="date" label="Fecha" value={filtros.data} onChange={(e) => setFiltros({ ...filtros, data: e.target.value })} />
+              <Input type="time" label="Inicio" value={formReserva.inicio} onChange={(e) => setFormReserva({ ...formReserva, inicio: e.target.value })} />
+              <Input type="time" label="Fin" value={formReserva.fim} onChange={(e) => setFormReserva({ ...formReserva, fim: e.target.value })} />
+            </div>
+
+            <Input
+              type="number"
+              min={1}
+              max={capacidadeSel}
+              label="Número de participantes"
+              value={formReserva.participantes}
+              onChange={(e) => setFormReserva({ ...formReserva, participantes: e.target.value })}
+            />
+
+            <Textarea
+              label="Motivo de la reserva"
+              rows={2}
+              placeholder="Ej.: práctica de laboratorio del grupo"
+              value={formReserva.finalidade}
+              onChange={(e) => setFormReserva({ ...formReserva, finalidade: e.target.value })}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--space-3) var(--space-4)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-subtle)', fontSize: 'var(--font-size-sm)' }}>
+              <span>
+                <strong>Resumen:</strong> {nomeEspacoSel} · {filtros.data} · {formReserva.inicio} – {formReserva.fim}
+              </span>
+              <span style={{ color: 'var(--color-success)' }}>Disponible</span>
+            </div>
+
+            {feedback.tipo === 'erro' && feedback.texto && (
+              <p role="alert" style={{ margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-error)' }}>{feedback.texto}</p>
+            )}
           </div>
         )}
-      </>
+      </Modal>
+    </>
   );
 }

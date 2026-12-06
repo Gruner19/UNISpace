@@ -1,19 +1,20 @@
 /**
- * ConfiguracaoNotificacoes.jsx — Tela de configurações de notificações (issue #15)
+ * ConfiguracaoNotificacoes.jsx — Configurações de notificações (issue #15)
  *
- * Permite ao usuário configurar quais tipos de notificações recebe,
- * a frequência e o meio de entrega (push, email, SMS).
+ * Diseño Mockup: encabezado + cards con listas de toggles (tipos, frecuencia,
+ * medios de entrega) y botón de guardar.
  *
- * Nota: o backend ainda não expõe PUT /api/v1/usuarios/notificacoes,
- * por isso os valores são mantidos apenas em estado local (protótipo).
+ * Nota: o backend ainda não expõe PUT /api/v1/usuarios/notificacoes, por isso
+ * os valores são mantidos apenas em estado local (protótipo).
  */
-
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Button } from '../components/ui/Button';
 
 const TIPOS_NOTIFICACAO = [
   { id: 'reservaLembrete', label: 'Lembrete de reserva', ativo: true },
-  { id: 'aprovacao', label: 'Confirmação de aprovação', ativo: false },
+  { id: 'aprovacao', label: 'Confirmação de aprovação', ativo: true },
   { id: 'sistema', label: 'Atualizações do sistema', ativo: true },
   { id: 'promocao', label: 'Novidades e promoções', ativo: false },
 ];
@@ -31,15 +32,32 @@ const MEIOS_OPCOES = [
   { id: 'sms', label: 'SMS', valor: 'sms' },
 ];
 
-const rowStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '0.75rem',
-  padding: '0.625rem 0.75rem',
-  backgroundColor: 'var(--color-surface)',
+const cardStyle = {
   border: '1px solid var(--color-border)',
-  borderRadius: '0.375rem',
-  marginBottom: '0.5rem',
+  borderRadius: 'var(--radius-lg)',
+  background: 'var(--color-surface)',
+  padding: 'var(--space-6)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4px',
+};
+
+const optionRowStyle = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  padding: '14px 0',
+  borderTop: '1px solid var(--color-border-subtle)',
+  fontSize: 'var(--font-size-sm)',
+  cursor: 'pointer',
+};
+
+const checkboxStyle = {
+  width: '18px',
+  height: '18px',
+  accentColor: 'var(--color-primary)',
+  cursor: 'pointer',
+  flexShrink: 0,
 };
 
 export function ConfiguracaoNotificacoes() {
@@ -67,103 +85,106 @@ export function ConfiguracaoNotificacoes() {
     setMensagem('Configurações salvas.');
   };
 
+  const alternarMeio = (valor, ativo) => {
+    setMeiosSelecionados((antigos) =>
+      ativo ? [...antigos, valor] : antigos.filter((item) => item !== valor)
+    );
+  };
+
   return (
-    <div style={{ padding: '2rem', minHeight: '100vh' }}>
-      <h1 style={{ marginBottom: '1rem' }}>🔔 UNISpace - Configurações de Notificações</h1>
-      <p style={{ marginBottom: '1.5rem' }}>
-        Gerencie como e quando será notificado sobre novidades do sistema.
-      </p>
+    <>
+      <PageHeader
+        title="Notificações"
+        subtitle="Gerencie como e quando será notificado sobre novidades do sistema."
+      />
 
       {mensagem && (
-        <p style={{ marginBottom: '1rem' }} role="status">
+        <p
+          role="status"
+          style={{
+            marginBottom: 'var(--space-4)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--color-success-bg)',
+            border: '1px solid var(--color-success-border)',
+            color: 'var(--color-success)',
+            fontSize: 'var(--font-size-sm)',
+          }}
+        >
           {mensagem}
         </p>
       )}
 
-      {/* Seção: Tipos de Notificação */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ marginBottom: '0.5rem' }}>Tipos de Notificação</h3>
-        {TIPOS_NOTIFICACAO.map((tipo, index) => (
-          <div key={tipo.id} style={rowStyle}>
-            <input
-              type="checkbox"
-              id={`tipo-${tipo.id}`}
-              checked={tiposSelecionados[index]}
-              onChange={(e) =>
-                setTiposSelecionados((antigos) => {
-                  const novos = [...antigos];
-                  novos[index] = e.target.checked;
-                  return novos;
-                })
-              }
-            />
-            <label htmlFor={`tipo-${tipo.id}`} style={{ flexGrow: 1 }}>
-              {tipo.label}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)', maxWidth: '880px' }}>
+        {/* Tipos de notificação */}
+        <section style={cardStyle} aria-labelledby="titulo-tipos">
+          <h2 id="titulo-tipos" style={{ margin: '0 0 var(--space-2)', fontSize: '1.0625rem', fontWeight: 600 }}>
+            Tipos de Notificação
+          </h2>
+          {TIPOS_NOTIFICACAO.map((tipo, index) => (
+            <label key={tipo.id} htmlFor={`tipo-${tipo.id}`} style={optionRowStyle}>
+              <span>{tipo.label}</span>
+              <input
+                type="checkbox"
+                id={`tipo-${tipo.id}`}
+                checked={tiposSelecionados[index]}
+                onChange={(e) =>
+                  setTiposSelecionados((antigos) => {
+                    const novos = [...antigos];
+                    novos[index] = e.target.checked;
+                    return novos;
+                  })
+                }
+                style={checkboxStyle}
+              />
             </label>
-          </div>
-        ))}
-      </div>
+          ))}
+        </section>
 
-      {/* Seção: Frequência (radio: apenas uma opção) */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ marginBottom: '0.5rem' }}>Frequência</h3>
-        {FREQUENCIA_OPCOES.map((opcao) => (
-          <div key={opcao.id} style={rowStyle}>
-            <input
-              type="radio"
-              id={`freq-${opcao.id}`}
-              name="frequencia"
-              value={opcao.valor}
-              checked={frequencia === opcao.valor}
-              onChange={() => setFrequencia(opcao.valor)}
-            />
-            <label htmlFor={`freq-${opcao.id}`}>{opcao.label}</label>
-          </div>
-        ))}
-      </div>
+        {/* Frequência */}
+        <section style={cardStyle} aria-labelledby="titulo-frequencia">
+          <h2 id="titulo-frequencia" style={{ margin: '0 0 var(--space-2)', fontSize: '1.0625rem', fontWeight: 600 }}>
+            Frequência
+          </h2>
+          {FREQUENCIA_OPCOES.map((opcao) => (
+            <label key={opcao.id} htmlFor={`freq-${opcao.id}`} style={optionRowStyle}>
+              <span>{opcao.label}</span>
+              <input
+                type="radio"
+                id={`freq-${opcao.id}`}
+                name="frequencia"
+                value={opcao.valor}
+                checked={frequencia === opcao.valor}
+                onChange={() => setFrequencia(opcao.valor)}
+                style={checkboxStyle}
+              />
+            </label>
+          ))}
+        </section>
 
-      {/* Seção: Meios */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ marginBottom: '0.5rem' }}>Meios de Entrega</h3>
-        {MEIOS_OPCOES.map((meio) => (
-          <div key={meio.id} style={rowStyle}>
-            <input
-              type="checkbox"
-              id={`meio-${meio.id}`}
-              checked={meiosSelecionados.includes(meio.valor)}
-              onChange={(e) => {
-                setMeiosSelecionados((antigos) => {
-                  if (e.target.checked) {
-                    return [...antigos, meio.valor];
-                  }
-                  return antigos.filter((valor) => valor !== meio.valor);
-                });
-              }}
-            />
-            <label htmlFor={`meio-${meio.id}`}>{meio.label}</label>
-          </div>
-        ))}
-      </div>
+        {/* Meios de entrega */}
+        <section style={cardStyle} aria-labelledby="titulo-meios">
+          <h2 id="titulo-meios" style={{ margin: '0 0 var(--space-2)', fontSize: '1.0625rem', fontWeight: 600 }}>
+            Meios de Entrega
+          </h2>
+          {MEIOS_OPCOES.map((meio) => (
+            <label key={meio.id} htmlFor={`meio-${meio.id}`} style={optionRowStyle}>
+              <span>{meio.label}</span>
+              <input
+                type="checkbox"
+                id={`meio-${meio.id}`}
+                checked={meiosSelecionados.includes(meio.valor)}
+                onChange={(e) => alternarMeio(meio.valor, e.target.checked)}
+                style={checkboxStyle}
+              />
+            </label>
+          ))}
+        </section>
 
-      {/* Botão de Salvar */}
-      <div style={{ marginTop: '2rem' }}>
-        <button
-          type="button"
-          style={{
-            width: '100%',
-            marginBottom: '0.5rem',
-            padding: '0.625rem 1rem',
-            backgroundColor: 'var(--color-primary)',
-            color: 'var(--color-text-white)',
-            border: '1px solid var(--color-border)',
-            borderRadius: '0.375rem',
-            fontWeight: 600,
-          }}
-          onClick={handleSalvar}
-        >
-          Salvar configurações
-        </button>
+        <div>
+          <Button onClick={handleSalvar}>Salvar configurações</Button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

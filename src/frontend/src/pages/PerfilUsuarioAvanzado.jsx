@@ -1,53 +1,51 @@
-/** PerfilUsuarioAvanzado.jsx — Tela de perfil de usuario avanzado (issue #15)
+/**
+ * PerfilUsuarioAvanzado.jsx — Perfil do usuário (issue #15)
  *
- * Exibe as informações do usuário logado e fornece ações
- * de edição de perfil e configurações da conta.
+ * Diseño Mockup: avatar com iniciais, cards em duas colunas (dados pessoais e
+ * troca de senha), estatísticas e ações da conta.
  *
- * Nota: o backend ainda não expõe GET/PUT /api/v1/usuarios/profile,
- * por isso a edição é mantida apenas em estado local (protótipo).
+ * Nota: o backend ainda não expõe GET/PUT /api/v1/usuarios/profile, por isso a
+ * edição é mantida apenas em estado local (protótipo).
  */
-
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 
-const inputStyle = {
-  width: '100%',
-  marginBottom: '0.75rem',
-  padding: '0.5rem',
-  backgroundColor: 'var(--color-surface-subtle)',
-  color: 'var(--color-text-primary)',
+const cardStyle = {
   border: '1px solid var(--color-border)',
-  borderRadius: '0.375rem',
-  boxSizing: 'border-box',
+  borderRadius: 'var(--radius-lg)',
+  background: 'var(--color-surface)',
+  padding: 'var(--space-6)',
+  display: 'flex',
+  flexDirection: 'column',
 };
 
-const primaryBtnStyle = {
-  width: '100%',
-  padding: '0.625rem 1rem',
-  backgroundColor: 'var(--color-primary)',
-  color: 'var(--color-text-white)',
-  border: '1px solid var(--color-border)',
-  borderRadius: '0.375rem',
-  fontWeight: 600,
+const rowStyle = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: 'var(--space-4)',
+  padding: '14px 0',
+  borderTop: '1px solid var(--color-border-subtle)',
+  fontSize: 'var(--font-size-sm)',
 };
 
-const secondaryBtnStyle = {
-  width: '100%',
-  marginTop: '0.5rem',
-  padding: '0.625rem 1rem',
-  backgroundColor: 'var(--color-surface-subtle)',
-  color: 'var(--color-text-primary)',
-  border: '1px solid var(--color-border)',
-  borderRadius: '0.375rem',
-  fontWeight: 600,
-};
+function iniciais(nome) {
+  if (!nome) return '?';
+  return nome
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((parte) => parte[0])
+    .join('')
+    .toUpperCase();
+}
 
 export function PerfilUsuarioAvanzado() {
   const { usuario, sair } = useAuth();
   const navigate = useNavigate();
 
-  // Hooks sempre antes de qualquer retorno condicional (Rules of Hooks).
   const [editando, setEditando] = useState(false);
   const [nome, setNome] = useState(usuario?.nome || '');
   const [email, setEmail] = useState(usuario?.emailInstitucional || '');
@@ -86,160 +84,168 @@ export function PerfilUsuarioAvanzado() {
   };
 
   return (
-    <div style={{ padding: '2rem', minHeight: '100vh' }}>
-      <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-        <img
-          src={`https://ui-avatars.com/api/?name=${encodeURIComponent(
-            usuario.nome || 'Usuario'
-          )}&background=0075ca&color=fff`}
-          alt={usuario.nome || ''}
-          style={{ width: '100px', height: '100px', borderRadius: '50%', objectFit: 'cover' }}
-        />
-        <h2 style={{ marginTop: '1rem', textAlign: 'center' }}>{usuario.nome}</h2>
-        <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>
-          {usuario.emailInstitucional}
-        </p>
+    <>
+      {/* Encabezado con avatar e iniciais */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-5)', marginBottom: 'var(--space-6)' }}>
+        <div
+          aria-hidden="true"
+          style={{
+            width: '64px',
+            height: '64px',
+            borderRadius: '50%',
+            background: 'var(--color-primary)',
+            color: '#FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '1.375rem',
+            fontWeight: 600,
+            flexShrink: 0,
+          }}
+        >
+          {iniciais(usuario.nome)}
+        </div>
+        <div>
+          <h1 style={{ margin: '0 0 4px', fontSize: '1.625rem', fontWeight: 600 }}>{usuario.nome}</h1>
+          <p style={{ margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
+            Perfil de {usuario.perfil === 'ADMINISTRADOR' ? 'administrador' : 'estudante'} ·{' '}
+            {usuario.emailInstitucional}
+          </p>
+        </div>
       </div>
 
       {salvo && (
-        <p style={{ textAlign: 'center', marginBottom: '1rem' }} role="status">
+        <p
+          role="status"
+          style={{
+            marginBottom: 'var(--space-4)',
+            padding: 'var(--space-3) var(--space-4)',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--color-success-bg)',
+            border: '1px solid var(--color-success-border)',
+            color: 'var(--color-success)',
+            fontSize: 'var(--font-size-sm)',
+          }}
+        >
           Alterações salvas.
         </p>
       )}
 
-      {/* Seção: Informações Pessoais */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ marginBottom: '0.75rem' }}>Informações Pessoais</h3>
-        {editando ? (
-          <form onSubmit={handleSalvarPerfil}>
-            <input
-              style={inputStyle}
-              type="text"
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              placeholder="Nome"
-              required
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-6)', alignItems: 'start', marginBottom: 'var(--space-6)' }}>
+        {/* Informações pessoais */}
+        <section style={cardStyle} aria-labelledby="titulo-info-pessoais">
+          <h2 id="titulo-info-pessoais" style={{ margin: '0 0 var(--space-3)', fontSize: '1.0625rem', fontWeight: 600 }}>
+            Informações Pessoais
+          </h2>
+
+          {editando ? (
+            <form onSubmit={handleSalvarPerfil} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              <Input label="Nome" value={nome} onChange={(e) => setNome(e.target.value)} required />
+              <Input type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input type="tel" label="Telefone" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="(00) 00000-0000" />
+              <div style={{ display: 'flex', gap: 'var(--space-3)', marginTop: 'var(--space-2)' }}>
+                <Button type="submit">Salvar alterações</Button>
+                <Button type="button" variant="secondary" onClick={() => setEditando(false)}>
+                  Cancelar
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div style={rowStyle}>
+                <span style={{ color: 'var(--color-text-secondary)' }}>Nome</span>
+                <span style={{ textAlign: 'right' }}>{nome || '—'}</span>
+              </div>
+              <div style={rowStyle}>
+                <span style={{ color: 'var(--color-text-secondary)' }}>Email</span>
+                <span style={{ textAlign: 'right' }}>{email || '—'}</span>
+              </div>
+              <div style={rowStyle}>
+                <span style={{ color: 'var(--color-text-secondary)' }}>Telefone</span>
+                <span style={{ textAlign: 'right' }}>{telefone || '—'}</span>
+              </div>
+              <div style={{ marginTop: 'var(--space-3)' }}>
+                <Button onClick={() => setEditando(true)}>Editar</Button>
+              </div>
+            </>
+          )}
+        </section>
+
+        {/* Ações / troca de senha */}
+        <section style={cardStyle} aria-labelledby="titulo-acoes">
+          <h2 id="titulo-acoes" style={{ margin: '0 0 var(--space-3)', fontSize: '1.0625rem', fontWeight: 600 }}>
+            Ações
+          </h2>
+          <form onSubmit={handleTrocarSenha} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--font-size-sm)', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+              Trocar senha
+            </h3>
+            <Input
+              type="password"
+              label="Senha atual"
+              value={senhaAtual}
+              onChange={(e) => setSenhaAtual(e.target.value)}
+              autoComplete="current-password"
             />
-            <input
-              style={inputStyle}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email institucional"
-              required
+            <Input
+              type="password"
+              label="Nova senha"
+              value={novaSenha}
+              onChange={(e) => setNovaSenha(e.target.value)}
+              autoComplete="new-password"
             />
-            <input
-              style={inputStyle}
-              type="tel"
-              value={telefone}
-              onChange={(e) => setTelefone(e.target.value)}
-              placeholder="Telefone"
+            <Input
+              type="password"
+              label="Confirmar nova senha"
+              value={confirmarSenha}
+              onChange={(e) => setConfirmarSenha(e.target.value)}
+              autoComplete="new-password"
+              error={erroSenha}
             />
-            <button style={primaryBtnStyle} type="submit">
-              Salvar alterações
-            </button>
-            <button
-              style={secondaryBtnStyle}
-              type="button"
-              onClick={() => setEditando(false)}
-            >
-              Cancelar
-            </button>
-          </form>
-        ) : (
-          <div>
-            <div style={{ display: 'flex', gap: '0.5rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-              <div style={{ width: '30%' }}>Nome</div>
-              <div style={{ width: '30%' }}>Email</div>
-              <div style={{ width: '25%' }}>Telefone</div>
-              <div style={{ width: '15%' }}>Ações</div>
+            <div>
+              <Button type="submit">Alterar senha</Button>
             </div>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <div style={{ width: '30%' }}>{nome || '—'}</div>
-              <div style={{ width: '30%' }}>{email || '—'}</div>
-              <div style={{ width: '25%' }}>{telefone || '—'}</div>
-              <div style={{ width: '15%' }}>
-                <button
-                  type="button"
-                  style={{ ...primaryBtnStyle, display: 'block', padding: '0.45rem 0.75rem' }}
-                  onClick={() => setEditando(true)}
-                >
-                  Editar
-                </button>
+          </form>
+        </section>
+      </div>
+
+      {/* Estatísticas */}
+      <section style={{ marginBottom: 'var(--space-6)' }} aria-labelledby="titulo-estatisticas">
+        <h2 id="titulo-estatisticas" style={{ margin: '0 0 var(--space-3)', fontSize: '1.0625rem', fontWeight: 600 }}>
+          Estatísticas
+        </h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-6)' }}>
+          {[
+            { valor: '12', label: 'Reservas realizadas' },
+            { valor: '3', label: 'Espaços favoritos' },
+            { valor: '15/11/2026', label: 'Última conexão' },
+          ].map((item) => (
+            <div key={item.label} style={{ ...cardStyle, padding: 'var(--space-6)' }}>
+              <div style={{ fontSize: '2rem', fontWeight: 600 }}>{item.valor}</div>
+              <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
+                {item.label}
               </div>
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Seção: Trocar senha */}
-      <form onSubmit={handleTrocarSenha} style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ marginBottom: '0.75rem' }}>Trocar senha</h3>
-        <input
-          style={inputStyle}
-          type="password"
-          value={senhaAtual}
-          onChange={(e) => setSenhaAtual(e.target.value)}
-          placeholder="Senha atual"
-          autoComplete="current-password"
-        />
-        <input
-          style={inputStyle}
-          type="password"
-          value={novaSenha}
-          onChange={(e) => setNovaSenha(e.target.value)}
-          placeholder="Nova senha"
-          autoComplete="new-password"
-        />
-        <input
-          style={inputStyle}
-          type="password"
-          value={confirmarSenha}
-          onChange={(e) => setConfirmarSenha(e.target.value)}
-          placeholder="Confirmar nova senha"
-          autoComplete="new-password"
-        />
-        {erroSenha && (
-          <p style={{ marginBottom: '0.75rem' }} role="alert">
-            {erroSenha}
-          </p>
-        )}
-        <button style={primaryBtnStyle} type="submit">
-          Alterar senha
-        </button>
-      </form>
-
-      {/* Seção: Estatísticas Rápidas (valores de exemplo do protótipo) */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ marginBottom: '0.75rem', textAlign: 'center' }}>Estatísticas</h3>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '2rem' }}>
-          <div>
-            <div style={{ fontSize: '2rem', fontWeight: 'bold', color: 'var(--color-primary)' }}>12</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Reservas realizadas</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '2rem', fontWeight: 'bold', color: 'var(--color-primary)' }}>3</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Espaços favoritos</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '2rem', fontWeight: 'bold', color: 'var(--color-primary)' }}>15/11/2026</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Última conexão</div>
-          </div>
+          ))}
         </div>
-      </div>
+      </section>
 
-      {/* Seção: Ações */}
-      <div>
-        <button type="button" style={{ width: '100%', marginBottom: '0.5rem' }} onClick={() => setEditando(true)}>
-          Editar perfil
-        </button>
-        <button type="button" style={{ width: '100%', color: 'var(--color-primary)' }} onClick={() => navigate('/notificacoes')}>
+      {/* Ações da conta */}
+      <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+        <Button onClick={() => setEditando(true)}>Editar perfil</Button>
+        <Button variant="secondary" onClick={() => navigate('/notificacoes')}>
           Configurar notificações
-        </button>
-        <button type="button" style={{ width: '100%', marginTop: '0.5rem', color: 'var(--color-danger)' }} onClick={sair}>
+        </Button>
+        <Button
+          variant="danger"
+          onClick={() => {
+            sair();
+            navigate('/login', { replace: true });
+          }}
+        >
           Encerrar sessão
-        </button>
+        </Button>
       </div>
-    </div>
+    </>
   );
 }
