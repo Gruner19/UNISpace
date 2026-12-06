@@ -164,10 +164,13 @@ class ReservaService {
         });
       }
 
-      // 3.7. Persiste a reserva confirmada
+      // 3.7. Persiste a reserva (pode ser CONFIRMADA ou PENDENTE_APROVACAO para reservas especiais)
       const usuarioPersistido = await tx.buscarUsuarioPorId(contextoUsuario.id);
       const cursoIdReserva =
         payload.cursoId || contextoUsuario.cursoId || usuarioPersistido?.cursoId || null;
+
+      const statusReserva = payload.status === 'PENDENTE_APROVACAO' ? 'PENDENTE_APROVACAO' : 'CONFIRMADA';
+      const contabilizaCota = statusReserva === 'CONFIRMADA'; // reservas especiais não contam cota até aprovação
 
       const reservaCriada = await tx.inserirReserva({
         espacoId,
@@ -179,7 +182,9 @@ class ReservaService {
         duracaoMinutos,
         numeroParticipantes,
         finalidade: finalidade.trim(),
-        ipSolicitante: contextoUsuario.ip || '127.0.0.1'
+        ipSolicitante: contextoUsuario.ip || '127.0.0.1',
+        status: statusReserva,
+        contabilizaCota
       });
 
       // 3.8. Registra evento na trilha de auditoria imutável dentro da mesma transação (RN-13)
@@ -188,7 +193,7 @@ class ReservaService {
         usuarioId: contextoUsuario.id,
         acao: 'CRIACAO_RESERVA',
         statusAnterior: null,
-        statusNovo: 'CONFIRMADA',
+        statusNovo: statusReserva,
         ipSolicitante: contextoUsuario.ip || '127.0.0.1',
         detalhes: {
           espacoId,
@@ -197,7 +202,8 @@ class ReservaService {
           horarioFim,
           duracaoMinutos,
           numeroParticipantes,
-          codigoConfirmacao: reservaCriada.codigoConfirmacao
+          codigoConfirmacao: reservaCriada.codigoConfirmacao,
+          especial: statusReserva === 'PENDENTE_APROVACAO'
         }
       });
 

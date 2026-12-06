@@ -136,7 +136,7 @@ export function AgendaPage() {
   const abrirReserva = (espaco) => {
     setFeedback({ tipo: '', texto: '' });
     setEspacoSelecionado(espaco);
-    setFormReserva({ inicio: '08:00', fim: '10:00', participantes: 1, finalidade: '' });
+    setFormReserva({ inicio: '08:00', fim: '10:00', participantes: 1, finalidade: '', especial: false });
   };
 
   const fecharReserva = useCallback(() => {
@@ -162,6 +162,7 @@ export function AgendaPage() {
     setReservando(true);
     setFeedback({ tipo: '', texto: '' });
     try {
+      const status = formReserva.especial ? 'PENDENTE_APROVACAO' : 'CONFIRMADA';
       const criada = await criarReserva({
         espacoId: espacoSelecionado.espacoId || espacoSelecionado.id,
         data: filtros.data,
@@ -169,12 +170,13 @@ export function AgendaPage() {
         horarioFim: formReserva.fim,
         numeroParticipantes: Number(formReserva.participantes),
         finalidade: formReserva.finalidade.trim(),
+        status,
       });
       setEspacoSelecionado(null);
-      setFeedback({
-        tipo: 'sucesso',
-        texto: `Reserva confirmada! Código: ${criada?.codigoConfirmacao || criada?.id || 'OK'}.`,
-      });
+      const msg = status === 'PENDENTE_APROVACAO'
+        ? 'Reserva especial enviada para aprovação do administrador!'
+        : `Reserva confirmada! Código: ${criada?.codigoConfirmacao || criada?.id || 'OK'}.`;
+      setFeedback({ tipo: 'sucesso', texto: msg });
       carregarDisponibilidade();
     } catch (e) {
       setFeedback({ tipo: 'erro', texto: e.message || 'Erro ao criar reserva.' });
@@ -331,6 +333,21 @@ export function AgendaPage() {
               value={formReserva.finalidade}
               onChange={(e) => setFormReserva({ ...formReserva, finalidade: e.target.value })}
             />
+
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)', fontSize: 'var(--font-size-sm)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={formReserva.especial}
+                onChange={(e) => setFormReserva({ ...formReserva, especial: e.target.checked })}
+                style={{ marginTop: '2px', accentColor: 'var(--color-warning)' }}
+              />
+              <div>
+                <strong style={{ color: 'var(--color-text-primary)' }}>Reserva especial (requer aprobación del administrador)</strong>
+                <p style={{ margin: '2px 0 0', color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-xs)' }}>
+                  No cuenta en tu cota semanal hasta ser aprobada. Entrará en la cola de aprobación del admin.
+                </p>
+              </div>
+            </label>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--space-3) var(--space-4)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-subtle)', fontSize: 'var(--font-size-sm)' }}>
               <span>

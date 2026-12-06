@@ -147,7 +147,7 @@ function validarPayloadCriacaoReserva(payload) {
     throw new ErroDominioReserva('PAYLOAD_INVALIDO', 'Corpo da requisição ausente ou inválido.', 400);
   }
 
-  const { espacoId, data, horarioInicio, horarioFim, numeroParticipantes, finalidade } = payload;
+  const { espacoId, data, horarioInicio, horarioFim, numeroParticipantes, finalidade, status } = payload;
 
   if (!espacoId) {
     throw new ErroDominioReserva('CAMPO_OBRIGATORIO', 'O campo "espacoId" é obrigatório.', 400);
@@ -167,6 +167,16 @@ function validarPayloadCriacaoReserva(payload) {
       'A finalidade da reserva é obrigatória e deve conter pelo menos 5 caracteres.',
       400
     );
+  }
+  if (status !== undefined && status !== null) {
+    const validos = ['CONFIRMADA', 'PENDENTE_APROVACAO'];
+    if (!validos.includes(status)) {
+      throw new ErroDominioReserva(
+        'STATUS_INVALIDO',
+        'O campo "status" deve ser "CONFIRMADA" ou "PENDENTE_APROVACAO".',
+        400
+      );
+    }
   }
 
   return true;
