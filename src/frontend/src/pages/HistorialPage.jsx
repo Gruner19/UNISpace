@@ -89,7 +89,7 @@ export function HistorialPage() {
       <PageHeader
         title="Histórico de reservas"
         subtitle="Reservas passadas, canceladas e rejeitadas."
-        actions={<Badge variant="warning">Pendente</Badge>}
+        actions={<Badge variant="success">Ativo</Badge>}
       />
 
       <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 'var(--space-5)' }}>
