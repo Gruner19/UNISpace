@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNISpace — Protótipo Navegável de Telas (T17 / Issue #15)</title>
+  <style>
+    :root {
+      --bg: #111827;
+      --surface: #1F2937;
+      --subtle: #2A3342;
+      --border: #374151;
+      --text: #F9FAFB;
+      --muted: #9CA3AF;
+      --success: #34D399;
+      --warning: #FBBF24;
+      --danger: #EF4444;
+      --primary: #4B5563;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand { font-weight: 800; font-size: 1.15rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .tab-btn {
+      background: var(--subtle);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.9rem;
+      border-radius: 0.4rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: #2563EB;
+      border-color: #3B82F6;
+    }
+    main { max-width: 1000px; margin: 2rem auto; padding: 0 1.25rem; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .banner {
+      padding: 0.75rem 1rem;
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--warning);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .slot {
+      padding: 0.6rem 0.8rem;
+      border-radius: 0.45rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      border: 1px solid transparent;
+    }
+    .slot.livre { background: rgba(16,185,129,0.14); color: var(--success); border-color: rgba(52,211,153,0.4); cursor: pointer; }
+    .slot.ocupado { background: rgba(239,68,68,0.14); color: var(--danger); border-color: rgba(239,68,68,0.4); }
+    .slot.bloqueado { background: rgba(245,158,11,0.14); color: var(--warning); border-color: rgba(245,158,11,0.4); }
+    .btn {
+      padding: 0.5rem 1rem;
+      border-radius: 0.4rem;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      font-size: 0.85rem;
+    }
+    .btn-green { background: #059669; }
+    .btn-red { background: #DC2626; }
+    .btn-amber { background: #D97706; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    input, select {
+      width: 100%;
+      padding: 0.5rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      margin-top: 0.25rem;
+    }
+    label { font-size: 0.82rem; color: var(--muted); display: block; margin-top: 0.6rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🏛️ UNISpace — Protótipo Navegável (T17)</div>
+    <nav class="tabs" aria-label="Telas do protótipo">
+      <button class="tab-btn active" onclick="showScreen('w01', this)">W01 Agenda (T5)</button>
+      <button class="tab-btn" onclick="showScreen('w02', this)">W02 Reservar (T6)</button>
+      <button class="tab-btn" onclick="showScreen('w03', this)">W03 Minhas Reservas (T7)</button>
+      <button class="tab-btn" onclick="showScreen('w04', this)">W04 Manutenção (T8)</button>
+      <button class="tab-btn" onclick="showScreen('w05', this)">W05 Aprovações (T9.2)</button>
+      <button class="tab-btn" onclick="showScreen('w09', this)">W09 Relatórios (Roadmap)</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="w01" class="screen active">
+      <div class="banner">⭐ Prioridade Rotativa (RN-04): Engenharia de Computação — Janela exclusiva de 24h ativa para horário nobre (18:00–22:00).</div>
+      <div class="card">
+        <h2>📅 W01 — Consulta de Disponibilidade com Filtros (T5)</h2>
+        <div class="grid">
+          <div><label>Data<input type="date" value="2026-12-10" /></label></div>
+          <div><label>Tipo de Espaço<select><option>Todos</option><option>Laboratório</option><option>Sala de Estudo</option><option>Auditório</option></select></label></div>
+          <div><label>Capacidade Mínima<input type="number" value="15" /></label></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Laboratório de Engenharia de Software (LAB-204)</h3>
+        <p class="muted">ICEB III · Capacidade: 30 pessoas · Blocos de 30 min (RN-08)</p>
+        <div class="grid">
+          <div class="slot bloqueado">08:00–12:00 🔒 Manutenção</div>
+          <div class="slot ocupado">14:00–16:00 🔴 Ocupado</div>
+          <div class="slot livre" onclick="showScreen('w02')">16:00–18:00 🟢 Livre (Reservar →)</div>
+          <div class="slot livre" onclick="showScreen('w02')">18:00–20:00 🟢 Horário Nobre</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="w02" class="screen">
+      <div class="card">
+        <h2>📝 W02 — Formulário de Solicitação de Reserva (T6)</h2>
+        <p class="muted">Transação atômica anti-conflito (RN-01 / RN-10) com validação de cota (RN-03).</p>
+        <label>Espaço<input type="text" value="Laboratório de Engenharia de Software (LAB-204)" readonly /></label>
+        <div class="grid">
+          <div><label>Data<input type="date" value="2026-12-10" /></label></div>
+          <div><label>Início<input type="time" value="16:00" /></label></div>
+          <div><label>Fim<input type="time" value="18:00" /></label></div>
+          <div><label>Participantes (máx. 30)<input type="number" value="12" /></label></div>
+        </div>
+        <label>Finalidade Acadêmica<input type="text" value="Desenvolvimento do projeto final de Engenharia de Software II" /></label>
+        <div style="margin-top: 1rem;">
+          <button class="btn btn-green" onclick="showScreen('w03')">✓ Confirmar Reserva Atômica</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="w03" class="screen">
+      <div class="card">
+        <h2>📋 W03 — Minhas Reservas e Cancelamento (T7)</h2>
+        <p class="muted">Cancelamento sem penalidade até 2h antes do início (RN-05).</p>
+        <div class="card" style="margin-top:1rem; background: var(--subtle);">
+          <strong>Laboratório de Engenharia de Software (LAB-204)</strong>
+          <p class="muted">📅 2026-12-10 · 🕒 16:00–18:00 · 🔑 RES-8F3A21 · Status: CONFIRMADA</p>
+          <div style="margin-top:0.75rem;">
+            <button class="btn btn-red" onclick="alert('Reserva cancelada! Horário liberado imediatamente e horas devolvidas à cota semanal.')">✕ Cancelar Reserva</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="w04" class="screen">
+      <div class="card">
+        <h2>🛠️ W04 — Marcar Ambiente em Manutenção (T8)</h2>
+        <p class="muted">Precedência soberana sobre reservas (RN-06) e notificação automática aos afetados (RN-07).</p>
+        <div class="grid">
+          <div><label>Espaço<select><option>Laboratório LAB-204</option><option>Auditório Principal</option></select></label></div>
+          <div><label>Data Início<input type="date" value="2026-12-10" /></label></div>
+          <div><label>Data Fim<input type="date" value="2026-12-10" /></label></div>
+        </div>
+        <label>Motivo Técnico<input type="text" value="Manutenção preventiva de rede elétrica" /></label>
+        <div style="margin-top:1rem;">
+          <button class="btn btn-amber" onclick="alert('Bloqueio ativo criado! Reservas conflitantes canceladas e usuários notificados.')">🛠️ Confirmar Bloqueio</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="w05" class="screen">
+      <div class="card">
+        <h2>✅ W05 — Fila de Aprovação de Reservas Especiais (T9.2)</h2>
+        <div class="card" style="margin-top:1rem; background: var(--subtle);">
+          <strong>Auditório Principal</strong> · <span style="color:var(--warning)">PENDENTE_APROVACAO</span>
+          <p class="muted">Solicitante: Prof.ª Ana Beatriz Silva · 2026-12-12 · 18:00–21:00 · 85 pessoas</p>
+          <p style="margin-top:0.4rem;">Finalidade: Seminário aberto do Grupo de Pesquisa em IA</p>
+          <div style="margin-top:0.75rem; display:flex; gap:0.5rem;">
+            <button class="btn btn-green" onclick="alert('Reserva aprovada e confirmada!')">✓ Aprovar</button>
+            <button class="btn btn-red" onclick="alert('Reserva rejeitada com justificativa enviada ao solicitante!')">✕ Rejeitar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="w09" class="screen">
+      <div class="card">
+        <h2>📈 W09 — Relatórios Gerenciais de Uso (Roadmap T10)</h2>
+        <div class="grid">
+          <div class="card"><strong>74%</strong><div class="muted">Taxa de ocupação mensal</div></div>
+          <div class="card"><strong>312</strong><div class="muted">Reservas confirmadas</div></div>
+          <div class="card"><strong>3.2%</strong><div class="muted">Taxa de No-Show</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function showScreen(id, btn) {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      if (btn) {
+        btn.classList.add('active');
+      } else {
+        const match = Array.from(document.querySelectorAll('.tab-btn')).find((b) =>
+          b.getAttribute('onclick').includes("'" + id + "'")
+        );
+        if (match) match.classList.add('active');
+      }
+    }
+  </script>
+</body>
+</html>
