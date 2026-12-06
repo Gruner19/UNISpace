@@ -228,7 +228,7 @@ test('T5.1 Unitário — Deve validar janela de horários, grade de slots e filt
   );
 });
 
-test('T5.1 Unitário — Deve classificar slots com prioridade do bloqueio (RN-06) sobre a reserva (RN-01)', () => {
+test('T5.1 Unitário — Deve classificar slots com prioridade do bloqueio (RN-06) sobre a reserva (RN-01)', async () => {
   const data = dataRelativa(1);
   const { service } = criarServicoComSeed(data);
 
@@ -239,7 +239,7 @@ test('T5.1 Unitário — Deve classificar slots com prioridade do bloqueio (RN-0
     horarioFim: '12:00'
   });
   assert.equal(filtros.turno, null); // horários explícitos não são um turno predefinido
-  const agenda = service.consultarDisponibilidade(filtros);
+  const agenda = await service.consultarDisponibilidade(filtros);
   const espaco = agenda.espacos[0];
   const statusPorHorario = Object.fromEntries(
     espaco.dias[0].slots.map((slot) => [slot.horarioInicio, slot.status])
@@ -266,29 +266,29 @@ test('T5.1 Unitário — Deve classificar slots com prioridade do bloqueio (RN-0
   );
 });
 
-test('T5.1 Unitário — Deve montar múltiplos dias e filtrar espaços por tipo, capacidade e localização', () => {
+test('T5.1 Unitário — Deve montar múltiplos dias e filtrar espaços por tipo, capacidade e localização', async () => {
   const data = dataRelativa(1);
   const { service } = criarServicoComSeed(data);
 
-  const porTipo = service.consultarDisponibilidade(
+  const porTipo = await service.consultarDisponibilidade(
     validarConsultaDisponibilidade({ data, tipo: 'LABORATORIO', capacidadeMinima: '20' })
   );
   assert.equal(porTipo.totalEspacos, 1);
   assert.equal(porTipo.espacos[0].espacoId, 'espaco-lab-01');
 
-  const porLocalizacao = service.consultarDisponibilidade(
+  const porLocalizacao = await service.consultarDisponibilidade(
     validarConsultaDisponibilidade({ data, localizacao: 'biblioteca' })
   );
   assert.equal(porLocalizacao.totalEspacos, 1);
   assert.equal(porLocalizacao.espacos[0].espacoId, 'espaco-sala-01');
 
-  const semResultados = service.consultarDisponibilidade(
+  const semResultados = await service.consultarDisponibilidade(
     validarConsultaDisponibilidade({ data, tipo: 'AUDITORIO' })
   );
   assert.equal(semResultados.totalEspacos, 0);
   assert.equal(semResultados.espacos.length, 0);
 
-  const doisDias = service.consultarDisponibilidade(
+  const doisDias = await service.consultarDisponibilidade(
     validarConsultaDisponibilidade({
       dataInicio: data,
       dataFim: dataRelativa(2),
@@ -300,23 +300,27 @@ test('T5.1 Unitário — Deve montar múltiplos dias e filtrar espaços por tipo
   assert.equal(doisDias.espacos[0].dias[1].resumo.ocupados, 0);
 });
 
-test('T5.1 Unitário — Deve retornar 404 para espaço inexistente ou inativo (RN-12)', () => {
+test('T5.1 Unitário — Deve retornar 404 para espaço inexistente ou inativo (RN-12)', async () => {
   const data = dataRelativa(1);
   const { service } = criarServicoComSeed(data);
 
-  assert.throws(
-    () =>
-      service.consultarDisponibilidade(
-        validarConsultaDisponibilidade({ data, espacoId: 'espaco-inexistente' })
-      ),
-    (err) => err.codigo === 'ESPACO_NAO_ENCONTRADO' && err.statusHttp === 404
-  );
+  try {
+    await service.consultarDisponibilidade(
+      validarConsultaDisponibilidade({ data, espacoId: 'espaco-inexistente' })
+    );
+    assert.fail('Expected ESPACO_NAO_ENCONTRADO error');
+  } catch (err) {
+    assert.equal(err.codigo, 'ESPACO_NAO_ENCONTRADO');
+    assert.equal(err.statusHttp, 404);
+  }
 
-  assert.throws(
-    () =>
-      service.consultarDisponibilidade(
-        validarConsultaDisponibilidade({ data, espacoId: 'espaco-inativo-01' })
-      ),
-    (err) => err.codigo === 'ESPACO_INATIVO' && err.statusHttp === 404
-  );
+  try {
+    await service.consultarDisponibilidade(
+      validarConsultaDisponibilidade({ data, espacoId: 'espaco-inativo-01' })
+    );
+    assert.fail('Expected ESPACO_INATIVO error');
+  } catch (err) {
+    assert.equal(err.codigo, 'ESPACO_INATIVO');
+    assert.equal(err.statusHttp, 404);
+  }
 });

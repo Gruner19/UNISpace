@@ -162,7 +162,7 @@ class ReservaRepository {
    * @param {string} id
    * @returns {object|null}
    */
-  buscarEspacoPorId(id) {
+  async buscarEspacoPorId(id) {
     if (!id) return null;
     return this.espacos.get(id) || null;
   }
@@ -171,8 +171,18 @@ class ReservaRepository {
    * Lista os espaÃ§os ativos do catÃ¡logo (RN-12).
    * @returns {Array<object>}
    */
-  listarEspacosAtivos() {
+  async listarEspacosAtivos() {
     return Array.from(this.espacos.values()).filter((espaco) => espaco.ativo === true);
+  }
+
+  /**
+   * Busca um usuário pelo ID (fora de transação; leitura para consulta).
+   * @param {string} id
+   * @returns {Promise<object|null>}
+   */
+  async buscarUsuarioPorId(id) {
+    if (!id) return null;
+    return this.usuarios.get(id) || null;
   }
 
   /**
@@ -181,7 +191,7 @@ class ReservaRepository {
    * @param {string} data - Formato 'YYYY-MM-DD'
    * @returns {Array<object>}
    */
-  listarReservasConfirmadasEspacoData(espacoId, data) {
+  async listarReservasConfirmadasEspacoData(espacoId, data) {
     return Array.from(this.reservas.values()).filter(
       (reserva) =>
         reserva.espacoId === espacoId &&
@@ -196,7 +206,7 @@ class ReservaRepository {
    * @param {string} data - Formato 'YYYY-MM-DD'
    * @returns {Array<object>}
    */
-  listarBloqueiosAtivosEspacoData(espacoId, data) {
+  async listarBloqueiosAtivosEspacoData(espacoId, data) {
     return this.bloqueios.filter(
       (bloqueio) =>
         bloqueio.espacoId === espacoId &&
@@ -211,7 +221,7 @@ class ReservaRepository {
    * @param {string} id
    * @returns {object|null}
    */
-  buscarReservaPorId(id) {
+  async buscarReservaPorId(id) {
     if (!id) return null;
     return this.reservas.get(id) || null;
   }
@@ -220,7 +230,7 @@ class ReservaRepository {
    * Lista reservas com status PENDENTE_APROVACAO (fila do administrador â€” suporte ao T9.2).
    * @returns {Array<object>}
    */
-  listarReservasPendentesAprovacao() {
+  async listarReservasPendentesAprovacao() {
     return Array.from(this.reservas.values()).filter(
       (r) => r.status === 'PENDENTE_APROVACAO'
     );
@@ -232,7 +242,7 @@ class ReservaRepository {
    * @param {string} usuarioId
    * @returns {Array<object>}
    */
-  listarReservasConfirmadasPorUsuario(usuarioId) {
+  async listarReservasConfirmadasPorUsuario(usuarioId) {
     return Array.from(this.reservas.values()).filter(
       (reserva) =>
         reserva.usuarioId === usuarioId && reserva.status === 'CONFIRMADA'
@@ -247,7 +257,7 @@ class ReservaRepository {
    * @param {string} usuarioId
    * @returns {Array<object>}
    */
-  listarReservasContabilizadasPorUsuario(usuarioId) {
+  async listarReservasContabilizadasPorUsuario(usuarioId) {
     return Array.from(this.reservas.values()).filter(
       (reserva) =>
         reserva.usuarioId === usuarioId &&
@@ -264,7 +274,7 @@ class ReservaRepository {
    * @param {string[]} [statuses] - padrÃ£o: ativas (CONFIRMADA, PENDENTE_APROVACAO)
    * @returns {Array<object>} ordenadas por data e horÃ¡rio de inÃ­cio
    */
-  listarReservasPorUsuario(
+  async listarReservasPorUsuario(
     usuarioId,
     statuses = ['CONFIRMADA', 'PENDENTE_APROVACAO'],
     historico = false
@@ -289,7 +299,7 @@ class ReservaRepository {
    * @param {string} dataFim - 'YYYY-MM-DD'
    * @returns {Array<object>}
    */
-  listarReservasAtivasEspacoPeriodo(espacoId, dataInicio, dataFim) {
+  async listarReservasAtivasEspacoPeriodo(espacoId, dataInicio, dataFim) {
     return Array.from(this.reservas.values()).filter(
       (reserva) =>
         reserva.espacoId === espacoId &&
@@ -305,7 +315,7 @@ class ReservaRepository {
    * @param {object} dados - { reservaId, bloqueioId?, usuarioId, acao, statusAnterior, statusNovo, ipSolicitante, detalhes }
    * @returns {object}
    */
-  registrarAuditoria(dados) {
+  async registrarAuditoria(dados) {
     const registro = {
       id: crypto.randomUUID(),
       reservaId: null,
@@ -323,7 +333,7 @@ class ReservaRepository {
    * @param {object} notificacao
    * @returns {object}
    */
-  registrarNotificacao(notificacao) {
+  async registrarNotificacao(notificacao) {
     this.notificacoes.push({ ...notificacao });
     return { ...notificacao };
   }
@@ -333,7 +343,7 @@ class ReservaRepository {
    * RetÃ©m todas as notificaÃ§Ãµes disparadas por transaÃ§Ãµes atÃ´micas (fire-and-forget).
    * @returns {Array<object>}
    */
-  listarAvisos() {
+  async listarAvisos() {
     return Array.from(this.notificacoes).map((n) => ({ ...n }));
   }
 
@@ -345,7 +355,7 @@ class ReservaRepository {
    * @param {object} alteracoes - ex.: { status, motivoCancelamento, canceladaEm }
    * @returns {object|null}
    */
-  atualizarStatusReserva(id, alteracoes) {
+  async atualizarStatusReserva(id, alteracoes) {
     const reserva = this.reservas.get(id);
     if (!reserva) return null;
     const atualizada = { ...reserva, ...alteracoes };
@@ -357,7 +367,7 @@ class ReservaRepository {
    * Lista todos os bloqueios ativos do sistema. 
    * @returns {Array<object>}
    */
-  listarBloqueios() {
+  async listarBloqueios() {
     return this.bloqueios.filter((b) => b.status === 'ATIVO');
   }
 
@@ -368,7 +378,7 @@ class ReservaRepository {
    * @param {object} dados - { espacoId, dataInicio, dataFim, [horarioInicio, horarioFim,] motivo, [administradorId] }
    * @returns {object} O bloqueio criado
    */
-  criarBloqueio(dados) {
+  async criarBloqueio(dados) {
     const id = dados.id || crypto.randomUUID();
     const bloqueio = {
       id,
@@ -392,7 +402,7 @@ class ReservaRepository {
    * @param {object} dados - campos a atualizar (dataFim, motivo)
    * @returns {object|null} O bloqueio actualizado ou null si no encontrado
    */
-  atualizarBloqueio(id, dados) {
+  async atualizarBloqueio(id, dados) {
     const bloqueio = this.bloqueios.find((b) => b.id === id);
     if (!bloqueio) return null;
     // #42: permitir ampliar o perÃ­odo/horÃ¡rio (a rota dispara o cancelamento
@@ -410,7 +420,7 @@ class ReservaRepository {
    * @param {string} id
    * @returns {object|null} O bloqueio removido ou null si no encontrado
    */
-  removerBloqueio(id) {
+  async removerBloqueio(id) {
     const indice = this.bloqueios.findIndex((b) => b.id === id);
     if (indice === -1) return null;
     const bloqueioRemovido = this.bloqueios[indice];

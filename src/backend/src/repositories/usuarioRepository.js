@@ -13,7 +13,7 @@ class UsuarioRepository {
    * @param {string} email
    * @returns {object|null}
    */
-  buscarPorEmail(email) {
+  async buscarPorEmail(email) {
     if (!email) return null;
     const emailNormalizado = email.trim().toLowerCase();
     for (const usuario of this._usuarios.values()) {
@@ -29,7 +29,7 @@ class UsuarioRepository {
    * @param {string} id
    * @returns {object|null}
    */
-  buscarPorId(id) {
+  async buscarPorId(id) {
     if (!id || !this._usuarios.has(id)) {
       return null;
     }
@@ -40,7 +40,7 @@ class UsuarioRepository {
    * Lista todos os usuários cadastrados.
    * @returns {Array<object>}
    */
-  listarTodos() {
+  async listarTodos() {
     return Array.from(this._usuarios.values()).map((u) => ({ ...u }));
   }
 
@@ -49,7 +49,7 @@ class UsuarioRepository {
    * @param {object} usuario
    * @returns {object} Usuário criado
    */
-  inserir(usuario) {
+  async inserir(usuario) {
     if (this._usuarios.has(usuario.id)) {
       throw new Error(`Usuário com ID ${usuario.id} já existe.`);
     }

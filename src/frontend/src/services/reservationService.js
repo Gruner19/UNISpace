@@ -5,7 +5,7 @@
  * Em modo desenvolvimento (VITE_USE_REAL_AUTH !== 'true'), opera em modo simulado.
  */
 
-const API_BASE = '/api/v1';
+const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api/v1';
 
 /**
  * Obtém as reservas ativas do usuário autenticado.

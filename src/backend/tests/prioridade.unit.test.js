@@ -52,7 +52,7 @@ test('P2.2 Unitário — obterInicioSemanaISO calcula corretamente a segunda-fei
   assert.equal(somarDiasISO('2026-11-23', -7), '2026-11-16');
 });
 
-test('P2.2 Unitário — RN-04: Seleciona automaticamente o curso com menor uso de horas na semana anterior', () => {
+test('P2.2 Unitário — RN-04: Seleciona automaticamente o curso com menor uso de horas na semana anterior', async () => {
   // Semana atual começa em 2026-11-23; semana anterior é 2026-11-16 a 2026-11-22
   const { prioridadeService, reservaRepository } = criarCenarioUnitario([
     {
@@ -81,7 +81,7 @@ test('P2.2 Unitário — RN-04: Seleciona automaticamente o curso com menor uso 
     }
   ]);
 
-  const resultado = prioridadeService.calcularPrioridadeSemanal('espaco-lab-01', '2026-11-23', {
+  const resultado = await prioridadeService.calcularPrioridadeSemanal('espaco-lab-01', '2026-11-23', {
     dataHoraReferencia: new Date('2026-11-23T10:00:00Z')
   });
 
@@ -92,11 +92,11 @@ test('P2.2 Unitário — RN-04: Seleciona automaticamente o curso com menor uso 
   assert.equal(reservaRepository.auditoria.length, 0); // sem empate, não houve sorteio
 });
 
-test('P2.2 Unitário — RN-04 & RN-13: Empate na semana anterior é resolvido por sorteio auditado', () => {
+test('P2.2 Unitário — RN-04 & RN-13: Empate na semana anterior é resolvido por sorteio auditado', async () => {
   // Todos os 3 cursos usaram 0h na semana anterior -> empate
   const { prioridadeService, reservaRepository } = criarCenarioUnitario([]);
 
-  const resultado = prioridadeService.calcularPrioridadeSemanal('espaco-lab-01', '2026-11-23', {
+  const resultado = await prioridadeService.calcularPrioridadeSemanal('espaco-lab-01', '2026-11-23', {
     sortearIndice: () => 2, // força seleção do 3º curso empatado (SI)
     usuarioExecutorId: 'user-admin-1',
     dataHoraReferencia: new Date('2026-11-23T08:00:00Z')

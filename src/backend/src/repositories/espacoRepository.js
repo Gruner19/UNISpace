@@ -36,7 +36,7 @@ class EspacoRepository {
    * Superconjunto de { id, nome, tipo, capacidade } (contrato T6.3 mantido).
    * @returns {Array<object>}
    */
-  listarEspacos() {
+  async listarEspacos() {
     return Array.from(this.espacos.values(), (espaco) => ({ ...espaco }));
   }
 
@@ -45,7 +45,7 @@ class EspacoRepository {
    * @param {string} id
    * @returns {object|null}
    */
-  buscarEspacoPorId(id) {
+  async buscarEspacoPorId(id) {
     if (!id) return null;
     return this.espacos.get(id) || null;
   }
@@ -55,7 +55,7 @@ class EspacoRepository {
    * @param {object} dados - { id, nome, tipo, capacidade, [opcional: outros campos] }
    * @returns {object} O espaço criado
    */
-  criarEspaco(dados) {
+  async criarEspaco(dados) {
     const id = dados.id || crypto.randomUUID();
     // #55: preservar os campos do catálogo (codigo, localizacao, durações,
     // horário nobre...) para que um espaço criado via API seja reservável
@@ -75,7 +75,7 @@ class EspacoRepository {
    * @param {object} dados - Campos a atualizar (nome, tipo, capacidade, ativo)
    * @returns {object|null} O espaço atualizado ou null se não encontrado
    */
-  atualizarEspaco(id, dados) {
+  async atualizarEspaco(id, dados) {
     const espaco = this.espacos.get(id);
     if (!espaco) return null;
     const dadosFiltrados = Object.fromEntries(
@@ -92,7 +92,7 @@ class EspacoRepository {
    * @param {string} id
    * @returns {object|null} O espaço marcado como inativo ou null si no encontrado
    */
-  desativarEspaco(id) {
+  async desativarEspaco(id) {
     const espaco = this.espacos.get(id);
     if (!espaco) return null;
     espaco.ativo = false;
@@ -103,7 +103,7 @@ class EspacoRepository {
    * Lista apenas os espaços ativos (RN-12).
    * @returns {Array<object>}
    */
-  listarEspacosAtivos() {
+  async listarEspacosAtivos() {
     return Array.from(this.espacos.values()).filter((espaco) => espaco.ativo === true);
   }
 }

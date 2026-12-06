@@ -31,16 +31,16 @@ class DisponibilidadeService {
    * @param {string|null} [filtros.tipo]
    * @param {number|null} [filtros.capacidadeMinima]
    * @param {string|null} [filtros.localizacao]
-   * @returns {object} Agenda com slots LIVRE, OCUPADO e BLOQUEADO
+   * @returns {Promise<object>} Agenda com slots LIVRE, OCUPADO e BLOQUEADO
    */
-  consultarDisponibilidade(filtros) {
+  async consultarDisponibilidade(filtros) {
     const { datas, horarioInicio, horarioFim, espacoId, tipo, capacidadeMinima, localizacao } =
       filtros;
 
     let espacos;
 
     if (espacoId) {
-      const espaco = this.disponibilidadeRepository.buscarEspacoPorId(espacoId);
+      const espaco = await this.disponibilidadeRepository.buscarEspacoPorId(espacoId);
       if (!espaco) {
         throw new ErroDominioReserva(
           'ESPACO_NAO_ENCONTRADO',
@@ -59,7 +59,7 @@ class DisponibilidadeService {
       }
       espacos = [espaco];
     } else {
-      espacos = this.disponibilidadeRepository.listarEspacosAtivos();
+      espacos = await this.disponibilidadeRepository.listarEspacosAtivos();
     }
 
     espacos = this._aplicarFiltrosFisicos(espacos, {
@@ -68,9 +68,9 @@ class DisponibilidadeService {
       localizacao
     }).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
 
-    const agendas = espacos.map((espaco) =>
+    const agendas = await Promise.all(espacos.map((espaco) =>
       this._montarAgendaEspaco(espaco, datas, horarioInicio, horarioFim)
-    );
+    ));
 
     const totalSlotsLivres = agendas.reduce(
       (acumulado, agenda) => acumulado + agenda.resumo.livres,
@@ -130,16 +130,16 @@ class DisponibilidadeService {
    * @param {string[]} datas
    * @param {string} horarioInicio
    * @param {string} horarioFim
-   * @returns {object}
+   * @returns {Promise<object>}
    * @private
    */
-  _montarAgendaEspaco(espaco, datas, horarioInicio, horarioFim) {
-    const dias = datas.map((data) => {
-      const reservas = this.disponibilidadeRepository.listarReservasConfirmadasEspacoData(
+  async _montarAgendaEspaco(espaco, datas, horarioInicio, horarioFim) {
+    const dias = await Promise.all(datas.map(async (data) => {
+      const reservas = await this.disponibilidadeRepository.listarReservasConfirmadasEspacoData(
         espaco.id,
         data
       );
-      const bloqueios = this.disponibilidadeRepository.listarBloqueiosAtivosEspacoData(
+      const bloqueios = await this.disponibilidadeRepository.listarBloqueiosAtivosEspacoData(
         espaco.id,
         data
       );
@@ -157,7 +157,7 @@ class DisponibilidadeService {
         resumo,
         totalmenteLivre: resumo.livres === resumo.totalSlots
       };
-    });
+    }));
 
     const resumo = dias.reduce(
       (acumulado, dia) => ({

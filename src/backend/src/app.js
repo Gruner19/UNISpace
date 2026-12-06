@@ -1,27 +1,40 @@
 'use strict';
 
 const http = require('node:http');
-const { ReservaRepository } = require('./repositories/reservaRepository');
-const { ReservaService } = require('./services/reservaService');
-const { ReservaController } = require('./controllers/reservaController');
-const { DisponibilidadeRepository } = require('./repositories/disponibilidadeRepository');
-const { DisponibilidadeService } = require('./services/disponibilidadeService');
-const { DisponibilidadeController } = require('./controllers/disponibilidadeController');
-const { UsuarioRepository } = require('./repositories/usuarioRepository');
-const { AuthService } = require('./services/authService');
-const { AuthController } = require('./controllers/authController');
-const { PrioridadeRepository } = require('./repositories/prioridadeRepository');
-const { PrioridadeService } = require('./services/prioridadeService');
-const { PrioridadeController } = require('./controllers/prioridadeController');
-const { identificarUsuarioOpcional, autorizarPerfil } = require('./middlewares/authMiddleware');
+const { config } = require('./config/env');
 const { REGRAS_NEGOCIO } = require('./config/regrasNegocio');
-const { EspacoRepository } = require('./repositories/espacoRepository');
-const { EspacoService } = require('./services/espacoService');
-const { EspacoController } = require('./controllers/espacoController');
+const { SEED_PADRAO } = require('./config/seed');
 const {
   intervalosConflitam,
   converterHorarioParaMinutos
 } = require('./validators/reservaValidator');
+const { identificarUsuarioOpcional, autorizarPerfil } = require('./middlewares/authMiddleware');
+
+// Repositorios en memoria (fallback para tests)
+const { ReservaRepository } = require('./repositories/reservaRepository');
+const { PrioridadeRepository } = require('./repositories/prioridadeRepository');
+const { DisponibilidadeRepository } = require('./repositories/disponibilidadeRepository');
+const { UsuarioRepository } = require('./repositories/usuarioRepository');
+const { EspacoRepository } = require('./repositories/espacoRepository');
+
+// Repositorios PostgreSQL (para producción)
+const { PgReservaRepository } = require('./repositories/pgReservaRepository');
+const { PgPrioridadeRepository } = require('./repositories/pgPrioridadeRepository');
+const { PgDisponibilidadeRepository } = require('./repositories/pgDisponibilidadeRepository');
+const { PgUsuarioRepository } = require('./repositories/pgUsuarioRepository');
+const { PgEspacoRepository } = require('./repositories/pgEspacoRepository');
+
+// Servicios
+const { ReservaService } = require('./services/reservaService');
+const { ReservaController } = require('./controllers/reservaController');
+const { PrioridadeService } = require('./services/prioridadeService');
+const { PrioridadeController } = require('./controllers/prioridadeController');
+const { DisponibilidadeService } = require('./services/disponibilidadeService');
+const { DisponibilidadeController } = require('./controllers/disponibilidadeController');
+const { AuthService } = require('./services/authService');
+const { AuthController } = require('./controllers/authController');
+const { EspacoService } = require('./services/espacoService');
+const { EspacoController } = require('./controllers/espacoController');
 
 /**
  * Lê o corpo JSON da requisição (compatível com o servidor HTTP nativo).
@@ -76,32 +89,74 @@ function popularUsuarioPorCabecalhosDev(req) {
 }
 
 /**
- * Cria o servidor HTTP da API do UNISpace com os módulos de reservas e autenticação configurados.
+ * Cria o servidor HTTP da API do UNISpace.
+ * @param {object} [dadosSeed] - Dados de seed (usados só em modo memória)
+ * @param {object} [opcoesServidor] - Opções do servidor
+ * @param {boolean} [opcoesServidor.usarPostgres] - Usar repositorios PostgreSQL
  */
 function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
-  const repository = new ReservaRepository(dadosSeed);
-  const prioridadeRepository = new PrioridadeRepository({
-    cursos: dadosSeed.cursos || [],
-    prioridadesRotativas: dadosSeed.prioridadesRotativas || []
-  });
-  const prioridadeService = new PrioridadeService(prioridadeRepository, repository);
+  const usarPostgres = opcoesServidor.usarPostgres === true;
+
+  // ==================== CORS ====================
+  const corsOrigin = opcoesServidor.corsOrigin || '*';
+
+  function setCorsHeaders(res) {
+    res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  }
+
+  function handlePreflight(req, res) {
+    if (req.method === 'OPTIONS') {
+      setCorsHeaders(res);
+      res.writeHead(204);
+      res.end();
+      return true;
+    }
+    return false;
+  }
+
+  // ==================== REPOSITORIOS ====================
+  let reservaRepository, prioridadeRepository, espacoRepository, usuarioRepository;
+
+  if (usarPostgres) {
+    // Repositorios PostgreSQL (usam pool de conexões e transações reais)
+    reservaRepository = new PgReservaRepository();
+    prioridadeRepository = new PgPrioridadeRepository();
+    espacoRepository = new PgEspacoRepository(reservaRepository);
+    usuarioRepository = new PgUsuarioRepository();
+  } else {
+    // Repositorios en memoria (fallback para tests unitários)
+    reservaRepository = new ReservaRepository(dadosSeed);
+    prioridadeRepository = new PrioridadeRepository({
+      cursos: dadosSeed.cursos || [],
+      prioridadesRotativas: dadosSeed.prioridadesRotativas || []
+    });
+    espacoRepository = new EspacoRepository(dadosSeed, reservaRepository.espacos);
+    usuarioRepository = new UsuarioRepository(dadosSeed.usuarios || []);
+  }
+
+  // ==================== SERVICIOS ====================
+  const prioridadeService = new PrioridadeService(prioridadeRepository, reservaRepository);
   const prioridadeController = new PrioridadeController(prioridadeService);
 
-  const service = new ReservaService(repository, prioridadeService);
+  const service = new ReservaService(reservaRepository, prioridadeService);
   const controller = new ReservaController(service);
   const obterAgora = typeof opcoesServidor.obterAgora === 'function' ? opcoesServidor.obterAgora : null;
 
-  // T5.1: consulta de disponibilidade compartilha o mesmo armazenamento de reservas/bloqueios
-  const disponibilidadeRepository = new DisponibilidadeRepository(repository);
+  // T5.1: consulta de disponibilidad compartilha o mesmo armazenamento de reservas/bloqueios
+  const disponibilidadeRepository = new DisponibilidadeRepository(reservaRepository);
   const disponibilidadeService = new DisponibilidadeService(disponibilidadeRepository);
   const disponibilidadeController = new DisponibilidadeController(disponibilidadeService);
 
-  // P1.2 (#55): catálogo de espaços COMPARTILHADO com o ReservaRepository —
-  // criar/editar/desativar via /api/v1/espacos reflete imediatamente em
-  // /api/v1/reservas e em /api/v1/espacos/disponibilidade (mesmo Map).
-  const espacoRepository = new EspacoRepository(dadosSeed, repository.espacos);
+  // EspacoService usa el repositorio de espacios
   const espacoService = new EspacoService(espacoRepository);
   const espacoController = new EspacoController(espacoService);
+
+  // AuthService usa el repositorio de usuarios
+  const authService = new AuthService(usuarioRepository);
+  const authController = new AuthController(authService);
 
   /**
    * #42/#44 (RN-06, RN-07, RN-13): ao criar/ampliar um bloqueio, cancela em
@@ -110,23 +165,23 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
    * cada usuário afetado (fila consultada em GET /api/v1/avisos/afectados).
    * @returns {string[]} ids das reservas canceladas
    */
-  function aplicarBloqueioNasReservas(bloqueio, usuarioAdmin, ipSolicitante) {
+  async function aplicarBloqueioNasReservas(bloqueio, usuarioAdmin, ipSolicitante) {
     const horarioInicio = bloqueio.horarioInicio || '07:00';
     const horarioFim = bloqueio.horarioFim || '22:00';
-    const afetadas = repository
+    const afetadas = await reservaRepository
       .listarReservasAtivasEspacoPeriodo(bloqueio.espacoId, bloqueio.dataInicio, bloqueio.dataFim)
-      .filter((r) =>
+      .then(reservas => reservas.filter((r) =>
         intervalosConflitam(r.horarioInicio, r.horarioFim, horarioInicio, horarioFim)
-      );
+      ));
 
     for (const reserva of afetadas) {
-      repository.atualizarStatusReserva(reserva.id, {
+      await reservaRepository.atualizarStatusReserva(reserva.id, {
         status: 'CANCELADA_BLOQUEIO',
         contabilizaCota: false,
         canceladaEm: new Date().toISOString(),
         motivoCancelamento: `Cancelada por bloqueio de manutenção: ${bloqueio.motivo}`
       });
-      repository.registrarAuditoria({
+      await reservaRepository.registrarAuditoria({
         reservaId: reserva.id,
         bloqueioId: bloqueio.id,
         usuarioId: usuarioAdmin?.id || null,
@@ -142,7 +197,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           motivoBloqueio: bloqueio.motivo
         }
       });
-      repository.registrarNotificacao({
+      await reservaRepository.registrarNotificacao({
         usuarioId: reserva.usuarioId,
         reservaId: reserva.id,
         tipo: 'RESERVA_CANCELADA_BLOQUEIO',
@@ -154,11 +209,13 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
     return afetadas.map((r) => r.id);
   }
 
-  const usuarioRepository = new UsuarioRepository(dadosSeed.usuarios || []);
-  const authService = new AuthService(usuarioRepository);
-  const authController = new AuthController(authService);
-
   const server = http.createServer((req, res) => {
+    // CORS headers for all responses
+    setCorsHeaders(res);
+
+    // Handle preflight
+    if (handlePreflight(req, res)) return;
+
     // Healthcheck
     if (req.method === 'GET' && (req.url === '/health' || req.url === '/api/v1/health')) {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -167,7 +224,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           sucesso: true,
           status: 'ok',
           servico: 'unispace-backend',
-          espacosCarregados: repository.espacos.size,
+          modo: usarPostgres ? 'postgresql' : 'memoria',
           dataHora: new Date().toISOString()
         })
       );
@@ -333,12 +390,12 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           return;
         }
 
-        const avisos = repository
+        const avisos = await reservaRepository
           .listarAvisos()
-          .filter(
+          .then(avisos => avisos.filter(
             (a) =>
               req.usuario.perfil === 'ADMINISTRADOR' || a.usuarioId === req.usuario.id
-          );
+          ));
         return enviarJson(res, 200, {
           sucesso: true,
           dados: avisos
@@ -357,7 +414,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
       if (metodo === 'GET' && !bloqueioId) {
         (async () => {
           identificarUsuarioOpcional(req);
-          const bloqueios = repository.listarBloqueios();
+          const bloqueios = await reservaRepository.listarBloqueios();
           return enviarJson(res, 200, {
             sucesso: true,
             dados: bloqueios
@@ -437,7 +494,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
             return;
           }
 
-          const bloqueioCriado = repository.criarBloqueio({
+          const bloqueioCriado = await reservaRepository.criarBloqueio({
             espacoId,
             dataInicio,
             dataFim,
@@ -449,10 +506,10 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
 
           // #42/#44: cancela reservas atingidas, audita o bloqueio (RN-13)
           // e avisa os usuários afetados (RN-07).
-          const reservasAfetadas = aplicarBloqueioNasReservas(
+          const reservasAfetadas = await aplicarBloqueioNasReservas(
             bloqueioCriado, req.usuario, req.usuario?.ip || req.socket?.remoteAddress
           );
-          repository.registrarAuditoria({
+          await reservaRepository.registrarAuditoria({
             reservaId: null,
             bloqueioId: bloqueioCriado.id,
             usuarioId: req.usuario?.id || null,
@@ -506,7 +563,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
             return;
           }
 
-          const bloqueioAtualizado = repository.atualizarBloqueio(bloqueioId, corpo);
+          const bloqueioAtualizado = await reservaRepository.atualizarBloqueio(bloqueioId, corpo);
           if (!bloqueioAtualizado) {
             res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
             res.end(
@@ -519,7 +576,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           }
 
           // #42: se a ampliação passou a atingir reservas, cancela/avisa/audita.
-          const reservasAfetadas = aplicarBloqueioNasReservas(
+          const reservasAfetadas = await aplicarBloqueioNasReservas(
             bloqueioAtualizado, req.usuario, req.usuario?.ip || req.socket?.remoteAddress
           );
 
@@ -548,7 +605,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
             return;
           }
 
-          const bloqueioRemovido = repository.removerBloqueio(bloqueioId);
+          const bloqueioRemovido = await reservaRepository.removerBloqueio(bloqueioId);
           if (!bloqueioRemovido) {
             res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
             res.end(
@@ -608,9 +665,10 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
 
         if (!autorizarPerfil('ADMINISTRADOR')(req, res)) return;
 
-        const pendentes = repository.listarReservasPendentesAprovacao().map((r) => {
-          const espaco = repository.buscarEspacoPorId(r.espacoId);
-          const solicitante = repository.usuarios.get(r.usuarioId);
+        const pendentesRaw = await reservaRepository.listarReservasPendentesAprovacao();
+        const pendentes = await Promise.all(pendentesRaw.map(async (r) => {
+          const espaco = await reservaRepository.buscarEspacoPorId(r.espacoId);
+          const solicitante = await reservaRepository.buscarUsuarioPorId(r.usuarioId);
           return {
             ...r,
             espacoNome: espaco?.nome || r.espacoId,
@@ -618,7 +676,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
             solicitanteNome: solicitante?.nome || r.usuarioId,
             solicitanteEmail: solicitante?.emailInstitucional || null
           };
-        });
+        }));
 
         return enviarJson(res, 200, {
           sucesso: true,
@@ -751,12 +809,11 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
           : undefined;
         const desde = urlObj.searchParams.get('desde') || undefined;
         const hasta = urlObj.searchParams.get('hasta') || undefined;
-        const reservas = repository
-          .listarReservasPorUsuario(req.usuario.id, statuses, historico)
-          .map((r) => ({
-            ...r,
-            espacoNome: repository.buscarEspacoPorId(r.espacoId)?.nome || r.espacoId
-          }));
+        const reservasRaw = await reservaRepository.listarReservasPorUsuario(req.usuario.id, statuses, historico);
+        const reservas = await Promise.all(reservasRaw.map(async (r) => ({
+          ...r,
+          espacoNome: (await reservaRepository.buscarEspacoPorId(r.espacoId))?.nome || r.espacoId
+        })));
 
         // Aplicar filtro de período no cliente (frontend já faz isso),
         // mas também podemos filtrar aqui para consistência
@@ -792,8 +849,8 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
         }
 
         const usuarioId = req.usuario.id;
-        const contabilizadas = repository.listarReservasContabilizadasPorUsuario(usuarioId);
-        const confirmadas = repository.listarReservasConfirmadasPorUsuario(usuarioId);
+        const contabilizadas = await reservaRepository.listarReservasContabilizadasPorUsuario(usuarioId);
+        const confirmadas = await reservaRepository.listarReservasConfirmadasPorUsuario(usuarioId);
 
         const minutosUsados = contabilizadas.reduce(
           (acc, r) => acc + (r.duracaoMinutos || 0),
@@ -842,7 +899,7 @@ function criarServidorReserva(dadosSeed = {}, opcoesServidor = {}) {
 
   return {
     server,
-    repository,
+    repository: reservaRepository,
     service,
     controller,
     disponibilidadeRepository,

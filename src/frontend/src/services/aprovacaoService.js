@@ -10,7 +10,7 @@
  * para permitir demonstração e testes locais sem backend ativo.
  */
 
-const API_BASE = '/api/v1';
+const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api/v1';
 
 const PENDENTES_SIMULADAS_INICIAIS = [
   {

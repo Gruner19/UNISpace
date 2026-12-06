@@ -21,7 +21,7 @@ class AuthService {
   async login(payload) {
     const { email, senha } = validarPayloadLogin(payload);
 
-    const usuario = this.usuarioRepository.buscarPorEmail(email);
+    const usuario = await this.usuarioRepository.buscarPorEmail(email);
 
     // Mensagem genérica para evitar enumeração de contas
     if (!usuario) {
@@ -105,7 +105,7 @@ class AuthService {
     validarEmailInstitucional(emailNormalizado);
 
     // 3. Verifica se e-mail já existe
-    const usuarioExistente = this.usuarioRepository.buscarPorEmail(emailNormalizado);
+    const usuarioExistente = await this.usuarioRepository.buscarPorEmail(emailNormalizado);
     if (usuarioExistente) {
       throw new ErroDominioReserva(
         'EMAIL_JA_CADASTRADO',
@@ -126,7 +126,7 @@ class AuthService {
       ativo: true
     };
 
-    return this.usuarioRepository.inserir(novoUsuario);
+    return await this.usuarioRepository.inserir(novoUsuario);
   }
 }
 

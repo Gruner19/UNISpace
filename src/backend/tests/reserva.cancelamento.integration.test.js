@@ -227,7 +227,7 @@ test('T7.1 Integração — RN-11: Estudante que não é dono da reserva recebe 
     assert.equal(resp.status, 403);
     assert.equal(json.erro.codigo, 'PERMISSAO_CANCELAMENTO_NEGADA');
     assert.ok(json.mensagem); // Compatibilidade com reservationService.js (T7.2)
-    assert.equal(repository.buscarReservaPorId('res-confirmada-01').status, 'CONFIRMADA');
+    assert.equal((await repository.buscarReservaPorId('res-confirmada-01')).status, 'CONFIRMADA');
   } finally {
     server.close();
   }
@@ -293,7 +293,7 @@ test('T7.1 Integração — Transação Atômica: Falha na auditoria realiza ROL
     });
 
     assert.equal(resp.status, 500);
-    assert.equal(repository.buscarReservaPorId('res-confirmada-01').status, 'CONFIRMADA');
+    assert.equal((await repository.buscarReservaPorId('res-confirmada-01')).status, 'CONFIRMADA');
     assert.equal(repository.auditoria.length, 0);
   } finally {
     server.close();

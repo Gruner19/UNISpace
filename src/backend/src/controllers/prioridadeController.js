@@ -23,7 +23,7 @@ class PrioridadeController {
         semana: req.query?.semana || undefined
       };
 
-      const resultado = this.prioridadeService.obterPrioridadeAtual(
+      const resultado = await this.prioridadeService.obterPrioridadeAtual(
         filtros,
         req.dataHoraReferencia || new Date()
       );
@@ -71,7 +71,7 @@ class PrioridadeController {
         );
       }
 
-      const resultado = this.prioridadeService.calcularPrioridadeSemanal(
+      const resultado = await this.prioridadeService.calcularPrioridadeSemanal(
         espacoId,
         semanaReferencia || req.dataHoraReferencia || new Date(),
         {

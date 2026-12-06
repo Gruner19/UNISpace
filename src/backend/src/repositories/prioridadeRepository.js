@@ -26,16 +26,16 @@ class PrioridadeRepository {
     return `${espacoId}::${semanaReferencia}`;
   }
 
-  listarCursos() {
+  async listarCursos() {
     return Array.from(this.cursos.values()).map((c) => ({ ...c }));
   }
 
-  buscarCursoPorId(cursoId) {
+  async buscarCursoPorId(cursoId) {
     const curso = this.cursos.get(cursoId);
     return curso ? { ...curso } : null;
   }
 
-  salvarPrioridade(dadosPrioridade) {
+  async salvarPrioridade(dadosPrioridade) {
     const chave = this._chave(dadosPrioridade.espacoId, dadosPrioridade.semanaReferencia);
     const registro = {
       id: dadosPrioridade.id || crypto.randomUUID(),
@@ -46,12 +46,12 @@ class PrioridadeRepository {
     return { ...registro };
   }
 
-  buscarPrioridade(espacoId, semanaReferencia) {
+  async buscarPrioridade(espacoId, semanaReferencia) {
     const registro = this.prioridadesRotativas.get(this._chave(espacoId, semanaReferencia));
     return registro ? { ...registro } : null;
   }
 
-  listarPrioridadesPorSemana(semanaReferencia) {
+  async listarPrioridadesPorSemana(semanaReferencia) {
     return Array.from(this.prioridadesRotativas.values())
       .filter((p) => p.semanaReferencia === semanaReferencia)
       .map((p) => ({ ...p }));

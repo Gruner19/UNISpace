@@ -11,8 +11,8 @@
  *   @universidade.br, @unitru.edu.pe, @aluno.ufop.edu.br, @ufop.edu.br
  */
 
-/** URL base da API (proxiada pelo Vite em desenvolvimento). */
-const API_BASE = '/api/v1';
+/** URL base da API (configurável via VITE_API_URL). */
+const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api/v1';
 
 /** Chave usada no localStorage para persistir a sessão. */
 const TOKEN_KEY = 'unispace_token';
