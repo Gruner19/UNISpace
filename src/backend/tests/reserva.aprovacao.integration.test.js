@@ -336,3 +336,24 @@ test('T9.1 Integração — Rejeitar reserva já processada retorna 409', async 
     server.close();
   }
 });
+
+test('T9.2 Integração — GET /api/v1/reservas/pendentes lista fila para admin (200) e bloqueia estudante (403)', async () => {
+  const { server } = criarServidorReserva(seedAprovacao());
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  try {
+    const respEstudante = await enviar(port, 'GET', '/api/v1/reservas/pendentes', undefined, cabecalhosEstudante());
+    assert.equal(respEstudante.status, 403);
+
+    const respAdmin = await enviar(port, 'GET', '/api/v1/reservas/pendentes', undefined, cabecalhosAdmin());
+    assert.equal(respAdmin.status, 200);
+    assert.equal(respAdmin.json.sucesso, true);
+    assert.ok(Array.isArray(respAdmin.json.dados));
+    assert.ok(respAdmin.json.dados.length >= 1);
+    assert.equal(respAdmin.json.dados[0].status, 'PENDENTE_APROVACAO');
+    assert.ok(respAdmin.json.dados[0].espacoNome);
+  } finally {
+    server.close();
+  }
+});
